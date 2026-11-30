@@ -1542,6 +1542,10 @@ return [
         'Kategoriefilter zurücksetzen',
         'Clear category filter',
     ],
+    'filter_no_category' => [
+        'Keine Kategorie',
+        'No category',
+    ],
     'show_items_from_subcategories' => [
         'Einträge aus Unterkategorien anzeigen',
         'Show items from subcategories',

@@ -3711,9 +3711,12 @@ function block_exaport_render_search_control(?string $searchlabel = null): strin
  * @param string $selectedsort Currently active sort value in "key-dir" format, e.g. "date-desc".
  * @param string|null $datelabel Label for the date sort options.
  * @param string|null $namelabel Label for the title sort options.
+ * @param bool $allowcategorysort Whether to offer Category sorting.
+ * @param bool $allowtypesort Whether to offer Type sorting.
  * @return string               HTML fragment (two <div> elements: search input + sort select).
  */
-function block_exaport_render_search_and_sort_controls($selectedsort, ?string $datelabel = null, ?string $namelabel = null) {
+function block_exaport_render_search_and_sort_controls($selectedsort, ?string $datelabel = null, ?string $namelabel = null,
+        bool $allowcategorysort = false, bool $allowtypesort = false) {
     $html = block_exaport_render_search_control();
     $datelabel = $datelabel ?? get_string('date', 'block_exaport');
     $namelabel = $namelabel ?? get_string('name', 'block_exaport');
@@ -3723,11 +3726,19 @@ function block_exaport_render_search_and_sort_controls($selectedsort, ?string $d
     $opts = [
         'date-desc' => $datelabel . ' ↓',
         'date-asc' => $datelabel . ' ↑',
-        // 'type-asc'  => get_string('type', 'block_exaport') . ' A-Z',
-        // 'type-desc' => get_string('type', 'block_exaport') . ' Z-A',
         'name-asc' => $namelabel . ' A-Z',
         'name-desc' => $namelabel . ' Z-A',
     ];
+    if ($allowtypesort) {
+        $typelabel = get_string('type', 'block_exaport');
+        $opts['type-asc'] = $typelabel . ' ↑';
+        $opts['type-desc'] = $typelabel . ' ↓';
+    }
+    if ($allowcategorysort) {
+        $categorylabel = get_string('categories', 'block_exaport');
+        $opts['category-asc'] = $categorylabel . ' A-Z';
+        $opts['category-desc'] = $categorylabel . ' Z-A';
+    }
     $html .= '<div style="min-width: 180px; max-width: 250px;">';
     $html .= '<label class="sr-only" for="' . s($sortid) . '">' . get_string('sort') . '</label>';
     $html .= '<select id="' . s($sortid) . '" class="form-control custom-select w-100">';

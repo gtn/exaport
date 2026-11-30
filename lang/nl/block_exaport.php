@@ -57,6 +57,7 @@ $string['bookmarkdeletednote'] = 'Aantekening verwijderd.';
 $string['categories'] = 'Categorie&euml;n';
 $string['explaincategories'] = 'Categorie&euml;n: hier kan je categorie&euml;n maken en veranderen.';
 $string['category'] = 'Categorie';
+$string['filter_no_category'] = 'Geen categorie';
 $string['categoryhead'] = 'Categorie naam';
 $string['categorysaved'] = 'Categorie toegevoegd.';
 $string['categoryedited'] = 'Categorie opgeslagen.';

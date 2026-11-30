@@ -169,12 +169,17 @@ if ($entrytypefromurl !== '') {
 }
 
 // Check sorting.
-$parsedsort = block_exaport_parse_item_sort($sort, false);
-$sort = $parsedsort[0] . '.' . $parsedsort[1];
+$parsedsort = block_exaport_parse_item_sort($sort, true);
+$sortbycategory = $parsedsort[0] === 'category';
+if ($layout !== 'flat' && $sortbycategory) {
+    $parsedsort = ['date', 'desc'];
+}
 
+// The browser sorts Pages and Collections together by Category or Type after both are loaded.
 $sqlsort = block_exaport_item_sort_to_sql($parsedsort, false);
 
-if ($sortfromurl !== '') {
+$flatsort = implode('-', $parsedsort);
+if ($sortfromurl !== '' && ($layout === 'flat' || !$sortbycategory)) {
     // Store with hyphen separator — PARAM_ALPHANUMEXT does not allow dots.
     set_user_preference('block_exaport_sort', $parsedsort[0] . '-' . $parsedsort[1]);
 }
@@ -598,13 +603,6 @@ if (($type === 'extern_category') && $externaccess_category) {
     echo "</div>";
 }
 
-// Normalise sort value for use in select dropdowns (e.g. "date.desc" → "date-desc").
-$flatsort = str_replace('.', '-', $sort);
-// if (!in_array($flatsort, ['date-desc', 'date-asc', 'name-asc', 'name-desc', 'type-asc', 'type-desc'])) {
-if (!in_array($flatsort, ['date-desc', 'date-asc', 'name-asc', 'name-desc'])) {
-    $flatsort = 'date-desc';
-}
-
 echo '<div class="excomdos_cont layout_' . block_exaport_used_layout() . ' excomdos_cont-type-' . $type . '">';
 if ($type === 'sharedstudent') {
     echo html_writer::div(html_writer::link($studentsoverviewurl, get_string('show_mystudents', 'block_exaport')), 'mb-2');
@@ -614,7 +612,7 @@ if ($type == 'mine' && $layout == 'folder') {
     // Row 1: search + sort + entry-type filter + category dropdown + create button
     // (same order as the flat-mode filter bar).
     echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo block_exaport_render_search_and_sort_controls($flatsort);
+    echo block_exaport_render_search_and_sort_controls($flatsort, allowtypesort: true);
     echo block_exaport_render_entrytype_control($entrytype);
     echo '<div style="min-width: 200px; max-width: 350px;">';
     echo '<select id="exaport-category-select-folder" onchange="document.location.href=\'' . $PAGE->url->out(false) . '&categoryid=\'+encodeURIComponent(this.value);">';
@@ -645,7 +643,7 @@ if ($type == 'mine' && $layout == 'folder') {
 } else if (($type == 'shared' || $type == 'sharedstudent') && $layout == 'folder') {
     echo '<div class="exaport-flat-filter mb-3">';
     echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo block_exaport_render_search_and_sort_controls($flatsort);
+    echo block_exaport_render_search_and_sort_controls($flatsort, allowtypesort: true);
     echo block_exaport_render_entrytype_control($entrytype);
 
     if ($type == 'shared') {
@@ -699,7 +697,7 @@ if ($type == 'mine' && $layout == 'folder') {
     // Row 1: search + sort dropdown + entry-type filter + category dropdown + create button.
     echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
     // Search input + sort dropdown (shared helper, no duplication).
-    echo block_exaport_render_search_and_sort_controls($flatsort);
+    echo block_exaport_render_search_and_sort_controls($flatsort, allowcategorysort: true, allowtypesort: true);
     if (in_array($type, ['mine', 'shared'], true)) {
         echo block_exaport_render_entrytype_control($entrytype);
     }
@@ -708,8 +706,13 @@ if ($type == 'mine' && $layout == 'folder') {
     echo '<label class="sr-only" for="exaport-category-select">' . get_string('category', 'block_exaport') . '</label>';
     echo '<select id="exaport-category-select" class="form-control custom-select">';
     echo '<option value="">' . get_string('category', 'block_exaport') . '</option>';
+    if ($type === 'mine') {
+        echo '<option value="uncategorized">' . s(get_string('filter_no_category', 'block_exaport')) . '</option>';
+    }
+    // Category sorting uses the picker labels, so apply the same Moodle text filters as the badges.
     foreach ($filtercategories as $catid => $catname) {
-        echo '<option value="' . $catid . '">' . s($catname) . '</option>';
+        $label = html_entity_decode(strip_tags(format_string($catname)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        echo '<option value="' . $catid . '">' . s($label) . '</option>';
     }
     echo '</select>';
     echo '</div>';
@@ -764,14 +767,15 @@ if ($type == 'mine' && $layout == 'folder') {
     echo '<div class="exaport-flat-filter mb-3">';
     // Row 1: search + sort + entry-type filter + category dropdown.
     echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo block_exaport_render_search_and_sort_controls($flatsort);
+    echo block_exaport_render_search_and_sort_controls($flatsort, allowcategorysort: true, allowtypesort: true);
     echo block_exaport_render_entrytype_control($entrytype);
     echo '<div style="min-width: 200px; max-width: 350px;">';
     echo '<label class="sr-only" for="exaport-category-select">' . get_string('category', 'block_exaport') . '</label>';
     echo '<select id="exaport-category-select" class="form-control custom-select">';
     echo '<option value="">' . get_string('category', 'block_exaport') . '</option>';
     foreach ($filtercategories as $catid => $catname) {
-        echo '<option value="' . $catid . '">' . s($catname) . '</option>';
+        $label = html_entity_decode(strip_tags(format_string($catname)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        echo '<option value="' . $catid . '">' . s($label) . '</option>';
     }
     echo '</select>';
     echo '</div>';
@@ -907,6 +911,11 @@ $table->head['name'] = '<a href="#" class="exaport-sort-heading" data-sort-field
 
 $table->head['type'] = '<a href="#" class="exaport-sort-heading" data-sort-field="type">'
     . get_string("type", "block_exaport") . ' <span class="exaport-sort-arrow"></span></a>';
+
+if ($useManualTable) {
+    $table->head['categories'] = '<a href="#" class="exaport-sort-heading" data-sort-field="category">'
+        . get_string('categories', 'block_exaport') . ' <span class="exaport-sort-arrow"></span></a>';
+}
 
 $table->head['date'] = '<a href="#" class="exaport-sort-heading" data-sort-field="date">'
     . get_string("date", "block_exaport") . ' <span class="exaport-sort-arrow"></span></a>';
@@ -1074,6 +1083,7 @@ foreach ($flatItemRows as $flatRow) {
     $row = new html_table_row([
         $flatRow['data']['name'] ?? '',
         $flatRow['data']['type'] ?? '',
+        block_exaport_render_item_category_badges($flatRow['item']),
         $flatRow['data']['date'] ?? '',
         $flatRow['data']['icons'] ?? '',
     ]);
@@ -1089,11 +1099,7 @@ foreach ($flatItemRows as $flatRow) {
 }
 if (in_array($type, ['mine', 'shared', 'sharedstudent', 'extern_category'], true)) {
     foreach ($views as $view) {
-        $viewcatids = [];
-        foreach ($view->flatcategories ?? [] as $cat) {
-            $viewcatids[] = (int)$cat->id;
-        }
-        $table->data[] = block_exaport_render_view_table_row($view, $courseid, $type, $viewcatids);
+        $table->data[] = block_exaport_render_view_table_row($view, $courseid, $type, $useManualTable);
     }
 }
 
@@ -1282,16 +1288,15 @@ function block_exaport_print_category_select($categoriesbyparent, $currentcatego
  * Renders a single view (collection) row for the details table.
  *
  * Returns an html_table_row with data-* attributes for JS filter/sort.
- * Used from both flat mode (with category ids) and folder mode (without).
  *
  * @param stdClass $view View record decorated by view_helper.
  * @param int $courseid Course id.
  * @param string $type Access type ('mine', 'shared', 'extern_category', …).
- * @param array $viewcatids List of category ids for the category filter (flat mode).
+ * @param bool $showcategories Whether to render the Categories cell in flat mode.
  * @return html_table_row
  */
 function block_exaport_render_view_table_row(\stdClass $view, int $courseid, string $type,
-    array $viewcatids = []): \html_table_row {
+    bool $showcategories): \html_table_row {
     global $CFG;
     $viewurl = !empty($view->extern_view_url) ? $view->extern_view_url
         : $CFG->wwwroot . '/blocks/exaport/shared_view.php?courseid=' . $courseid
@@ -1320,7 +1325,13 @@ function block_exaport_render_view_table_row(\stdClass $view, int $courseid, str
     $typecell = block_exaport_fontawesome_icon('layer-group', 'solid', 2, [], [], [], '', [], [], [], ['exaport-items-type-icon']);
     $datecell = userdate($view->timemodified);
 
-    $row = new html_table_row([$namecell, $typecell, $datecell, $iconscell]);
+    $cells = [$namecell, $typecell];
+    if ($showcategories) {
+        $cells[] = block_exaport_render_item_category_badges($view);
+    }
+    $cells[] = $datecell;
+    $cells[] = $iconscell;
+    $row = new html_table_row($cells);
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'view';
     // html_writer::table() escapes all attribute values via html_writer::attributes(),
@@ -1328,6 +1339,7 @@ function block_exaport_render_view_table_row(\stdClass $view, int $courseid, str
     $row->attributes['data-item-name'] = strtolower($view->name);
     $row->attributes['data-item-type'] = 'view';
     $row->attributes['data-item-date'] = (int)$view->timemodified;
+    $viewcatids = array_map('intval', array_column($view->flatcategories ?? [], 'id'));
     if ($viewcatids) {
         $row->attributes['data-category-ids'] = implode(',', $viewcatids);
     }

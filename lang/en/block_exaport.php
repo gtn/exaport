@@ -415,6 +415,7 @@ $string['tagarea_block_exaportitem'] = 'My Pages';
 $string['searchByTitle'] = 'Search';
 $string['clearAllFilers'] = 'Clear all filters';
 $string['clear_category_filter'] = 'Clear category filter';
+$string['filter_no_category'] = 'No category';
 $string['show_items_from_subcategories'] = 'Show items from subcategories';
 $string['show_items_from_other_users'] = 'Show items from other users in your shared categories';
 $string['show_items_from_other_users_help'] = 'Tick this box to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.';

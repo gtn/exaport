@@ -381,6 +381,7 @@ $string['tagarea_block_exaportitem'] = 'Meine Seiten';
 $string['searchByTitle'] = 'Suchen';
 $string['clearAllFilers'] = 'Alle Filter zurücksetzen';
 $string['clear_category_filter'] = 'Kategoriefilter zurücksetzen';
+$string['filter_no_category'] = 'Keine Kategorie';
 $string['show_items_from_subcategories'] = 'Einträge aus Unterkategorien anzeigen';
 $string['show_items_from_other_users'] = 'Einträge von anderen Nutzer/innen in Ihren geteilten Kategorien anzeigen';
 $string['show_items_from_other_users_help'] = 'Aktivieren Sie dieses Kästchen, um Einträge zu sehen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von Ihren Kursleitenden. Ist das Kästchen deaktiviert, zeigt Ihr Portfolio nur Ihre eigenen Einträge. Ihre Auswahl wird gespeichert.';

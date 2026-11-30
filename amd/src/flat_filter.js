@@ -59,6 +59,18 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     }
 
     /**
+     * Check whether the current dropdown offers a particular sort.
+     *
+     * @param {string} sort Sort value.
+     * @return {boolean}
+     */
+    function hasSortOption(sort) {
+        return !!sortSelect && Array.from(sortSelect.options).some(function(option) {
+            return option.value === sort;
+        });
+    }
+
+    /**
      * Keep the active sort in the URL without changing any filter or display preferences.
      */
     function saveSort() {
@@ -370,7 +382,11 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
      */
     function filterItems() {
         var searchText = (searchInput ? searchInput.value : '').toLowerCase();
-        var selectedCatIds = Object.keys(selectedCategories).map(Number);
+        var includeUncategorized = Boolean(selectedCategories.uncategorized);
+        var selectedCatIds = Object.keys(selectedCategories).map(Number).filter(function(catId) {
+            return catId > 0;
+        });
+        var hasCategoryFilter = includeUncategorized || selectedCatIds.length > 0;
         var selectedOwnerIds = Object.keys(selectedShareOwners);
         var selectedEntryType = entryTypeSelect ? entryTypeSelect.value : 'all';
 
@@ -397,9 +413,10 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             var entryType = item.getAttribute('data-entry-type') || 'item';
 
             var matchesSearch = !searchText || name.indexOf(searchText) !== -1;
-            var matchesCategory = matchCatIds.length === 0 || matchCatIds.some(function(catId) {
-                return catIds.indexOf(catId) !== -1;
-            });
+            var matchesCategory = !hasCategoryFilter || (includeUncategorized && catIds.length === 0)
+                || matchCatIds.some(function(catId) {
+                    return catIds.indexOf(catId) !== -1;
+                });
             var matchesEntryType = !selectedEntryType || selectedEntryType === 'all' || entryType === selectedEntryType;
             var matchesOwner = !shareOwnerSelect || selectedOwnerIds.length === 0 ||
                 selectedOwnerIds.indexOf(item.getAttribute('data-owner-id')) !== -1;
@@ -576,6 +593,32 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     }
 
     /**
+     * Order rows or cards by the first Category chip, with uncategorized entries last in ascending order.
+     *
+     * @param {HTMLElement[]} items Flat Pages and Collections.
+     * @param {Map} categoryNames Display names keyed by Category ID.
+     * @param {string} dir Sort direction.
+     */
+    function sortByCategory(items, categoryNames, dir) {
+        var direction = dir === 'asc' ? 1 : -1;
+        var labels = new Map(items.map(function(item) {
+            var ids = (item.getAttribute('data-category-ids') || '').split(',');
+            var firstLabel = ids.map(function(id) {
+                return categoryNames.get(id);
+            }).find(Boolean);
+            return [item, firstLabel || ''];
+        }));
+        items.sort(function(a, b) {
+            var labelA = labels.get(a);
+            var labelB = labels.get(b);
+            if (Boolean(labelA) !== Boolean(labelB)) {
+                return (labelA ? -1 : 1) * direction;
+            }
+            return labelA.localeCompare(labelB) * direction || compareItems(a, b, 'name', 'asc');
+        });
+    }
+
+    /**
      * Sort visible items by reordering DOM elements within their parent container.
      * Reads the current incoming header state or the legacy sort dropdown.
      */
@@ -593,6 +636,13 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             return;
         }
 
+        // The Category picker already contains the allowed paths for both displays.
+        var categoryNames = field === 'category' && categorySelect
+            ? new Map(Array.from(categorySelect.options, function(option) {
+                return [option.value, option.value ? option.text.split(' / ').pop().trim() : ''];
+            }))
+            : null;
+
         // Sort within each view section independently to avoid moving items across sections.
         document.querySelectorAll('.exaport-view-section[data-exaport-view]').forEach(function(section) {
             var items = Array.from(section.querySelectorAll('.exaport-flat-item'));
@@ -601,9 +651,14 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             }
             var parent = items[0].parentElement;
 
-            items.sort(function(a, b) {
-                return compareItems(a, b, field, dir);
-            });
+            if (categoryNames) {
+                sortByCategory(items, categoryNames, dir);
+            } else {
+                items.sort(function(a, b) {
+                    var cmp = compareItems(a, b, field, dir);
+                    return field === 'type' ? cmp || compareItems(a, b, 'name', 'asc') : cmp;
+                });
+            }
 
             items.forEach(function(item) {
                 parent.appendChild(item);
@@ -677,10 +732,11 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
                     saveSort();
                     return;
                 }
-                sortSelect.value = field + '-' + nextDir;
-                if (!sortSelect.value) {
+                var nextSort = field + '-' + nextDir;
+                if (!hasSortOption(nextSort)) {
                     return;
                 }
+                sortSelect.value = nextSort;
                 sortSelect.dispatchEvent(new Event('change', {bubbles: true}));
             });
         });
@@ -732,7 +788,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         }
 
         // Restore sort.
-        if (state.sort && sortSelect) {
+        if (hasSortOption(state.sort)) {
             sortSelect.value = state.sort;
             restored = true;
         }
@@ -841,6 +897,8 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             bindSortHeadings();
 
             // If state was restored from session, render chips and apply filters.
+            var sortField = currentSort().split('-')[0];
+            var sortOnLoad = sortField === 'category' || sortField === 'type';
             if (shareFilters) {
                 // The overview queries return each type separately, so sort the combined list on load.
                 filterItems();
@@ -862,10 +920,12 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
                         subcategoriesCheckbox.checked = true;
                     }
                     renderChips();
+                }
+                if (catName || sortOnLoad) {
                     filterItems();
                 }
-            } else if (entryTypeSelect && entryTypeSelect.value && entryTypeSelect.value !== 'all') {
-                // Apply persisted entry-type filter on initial page load (no session restore needed).
+            } else if (sortOnLoad || (entryTypeSelect && entryTypeSelect.value && entryTypeSelect.value !== 'all')) {
+                // Category and Type sorts need the combined entries from both queries.
                 filterItems();
             }
             updateSortHeadings();

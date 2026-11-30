@@ -64,9 +64,14 @@
 #exaport .card-eportfolio .eportfolio-categories {
     font-size: .8rem;
 }
-#exaport .card-eportfolio .eportfolio-categories .badge {
+#exaport .card-eportfolio .eportfolio-categories .badge,
+#exaport .exaport-view-details .eportfolio-categories .badge {
     font-size: .72rem;
     background-color: #e9ecef !important;
+}
+#exaport .exaport-view-details .eportfolio-categories .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 #exaport .card-eportfolio .eportoflio-share .icon {
     margin-right: 0;

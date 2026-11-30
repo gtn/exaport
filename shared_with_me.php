@@ -70,7 +70,7 @@ if ($showstudents) {
     if ($rows) {
         block_exaport_require_filter_js();
     }
-    $searchcontrols = block_exaport_render_share_filter_controls(null, get_string('share_filter_search_titles', 'block_exaport'));
+    $searchcontrols = block_exaport_render_share_filter_controls();
     $page = new shared_with_me_page($rows, $courseid, $searchcontrols);
 }
 

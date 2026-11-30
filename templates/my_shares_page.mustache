@@ -23,16 +23,13 @@
     Context variables:
         hasrows         - Boolean: at least one share row
         rows            - List of rows:
-                            typeicon (pre-rendered HTML), typelabel, title, titlenamelower, entitytype, timemodified,
+                            typeicon (pre-rendered HTML), typelabel, title, titlenamelower, entitytype, entityid,
+                            timemodified, updateddate,
                             editurl, shareurl, sharedwithtext, sharetooltip, hastooltip,
                             commentcount, ellipsisicon, editicon, shareicon, deleteicon,
                             editlabel, sharelabel, deletelabel
         nothingtext     - Localised text shown when there is nothing shared
-        headertitle     - Localised column header "Title"
-        headertype      - Localised column header "Type"
-        headershared    - Localised column header "Shared with"
-        headercomments  - Localised column header "Comments"
-        headeractions   - Empty string (no label for the actions column)
+        columns         - Localised column labels and their sort fields, in display order
         searchcontrols  - Pre-rendered HTML for the filter controls
 }}
 <div class="block_exaport_my_shares">
@@ -44,26 +41,25 @@
         <table class="generaltable table table-striped table-hover exaport-share-overview-table" style="width: 100%;">
             <thead>
                 <tr>
-                    <th scope="col">
-                        <button type="button" class="exaport-sort-heading btn btn-link p-0 align-baseline font-weight-bold fw-bold"
-                                data-sort-field="name">
-                            {{headertitle}} <span class="exaport-sort-arrow" aria-hidden="true"></span>
-                        </button>
+                    {{> block_exaport/share_sort_headings }}
+                    <th scope="col" class="text-right" style="width:3rem;">
+                        <span class="sr-only">{{#str}} actions {{/str}}</span>
                     </th>
-                    <th>{{headertype}}</th>
-                    <th>{{headershared}}</th>
-                    <th>{{headercomments}}</th>
-                    <th class="text-right" style="width:3rem;">{{headeractions}}</th>
                 </tr>
             </thead>
-            <tbody class="exaport-view-section" data-exaport-view="1">
+            <tbody>
                 {{#rows}}
                     <tr class="exaport-flat-item"
                         data-item-name="{{titlenamelower}}"
                         data-item-date="{{timemodified}}"
-                        data-entry-type="{{entitytype}}">
+                        data-item-type="{{typelabel}}"
+                        data-entry-type="{{entitytype}}"
+                        data-entry-id="{{entityid}}"
+                        data-shared-with="{{sharedwithtext}}"
+                        data-comment-count="{{commentcount}}">
                         <td><a href="{{editurl}}">{{title}}</a></td>
                         <td>{{{typeicon}}}&nbsp;{{typelabel}}</td>
+                        <td>{{updateddate}}</td>
                         <td>
                             {{#hastooltip}}
                             <span data-bs-toggle="tooltip"

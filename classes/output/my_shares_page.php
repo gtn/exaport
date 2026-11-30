@@ -59,19 +59,23 @@ class my_shares_page implements renderable, templatable {
      * @return array
      */
     public function export_for_template(renderer_base $output): array {
+        $dateformat = get_string('strftimedate', 'langconfig');
         $exportedrows = [];
         foreach ($this->rows as $row) {
             $share = $row->shareinfo ??
                 \block_exaport\share_overview::build_share_info($row->entity_type, (int)$row->id, $row);
             $tooltip = block_exaport_get_share_tooltip($share);
             $title = format_string($row->title);
+            $timemodified = (int)($row->timemodified ?? 0);
             $exportedrows[] = [
                 'typeicon'       => $this->build_type_icon($row),
                 'typelabel'      => get_string($row->entity_type, 'block_exaport'),
                 'title'          => $title,
                 'titlenamelower' => core_text::strtolower(html_entity_decode(strip_tags($title))),
                 'entitytype'     => $row->entity_type,
-                'timemodified'   => (int)($row->timemodified ?? 0),
+                'entityid'       => (int)$row->id,
+                'timemodified'   => $timemodified,
+                'updateddate'   => $timemodified ? userdate($timemodified, $dateformat) : '',
                 'editurl'        => $this->build_edit_url($row),
                 'shareurl'       => $this->build_share_url($row),
                 'sharedwithtext' => block_exaport_get_share_summary($share),
@@ -92,11 +96,13 @@ class my_shares_page implements renderable, templatable {
             'hasrows'        => (bool)$exportedrows,
             'rows'           => $exportedrows,
             'nothingtext'    => get_string('nothingsharedbyme', 'block_exaport'),
-            'headertitle'    => get_string('title', 'block_exaport'),
-            'headertype'     => get_string('type', 'block_exaport'),
-            'headershared'   => get_string('sharedwith', 'block_exaport'),
-            'headercomments' => get_string('comments', 'block_exaport'),
-            'headeractions'  => '',
+            'columns'       => [
+                ['sortfield' => 'name', 'label' => get_string('title', 'block_exaport')],
+                ['sortfield' => 'type', 'label' => get_string('type', 'block_exaport')],
+                ['sortfield' => 'date', 'label' => get_string('share_filter_updated', 'block_exaport')],
+                ['sortfield' => 'sharedwith', 'label' => get_string('sharedwith', 'block_exaport')],
+                ['sortfield' => 'comments', 'label' => get_string('comments', 'block_exaport')],
+            ],
             'searchcontrols' => $this->searchcontrols,
         ];
     }

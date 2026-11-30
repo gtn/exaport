@@ -3709,17 +3709,14 @@ function block_exaport_render_search_control(?string $searchlabel = null): strin
  * there is no duplicated rendering logic.
  *
  * @param string $selectedsort Currently active sort value in "key-dir" format, e.g. "date-desc".
- * @param string|null $datelabel Label for the date sort options.
- * @param string|null $namelabel Label for the title sort options.
  * @param bool $allowcategorysort Whether to offer Category sorting.
  * @param bool $allowtypesort Whether to offer Type sorting.
  * @return string               HTML fragment (two <div> elements: search input + sort select).
  */
-function block_exaport_render_search_and_sort_controls($selectedsort, ?string $datelabel = null, ?string $namelabel = null,
-        bool $allowcategorysort = false, bool $allowtypesort = false) {
+function block_exaport_render_search_and_sort_controls($selectedsort, bool $allowcategorysort = false, bool $allowtypesort = false) {
     $html = block_exaport_render_search_control();
-    $datelabel = $datelabel ?? get_string('date', 'block_exaport');
-    $namelabel = $namelabel ?? get_string('name', 'block_exaport');
+    $datelabel = get_string('date', 'block_exaport');
+    $namelabel = get_string('name', 'block_exaport');
 
     // Sort dropdown.
     $sortid = 'exaport-sort-select';
@@ -3777,23 +3774,10 @@ function block_exaport_render_entrytype_control($entrytype, array $options = [
 /**
  * Renders the shared filter bar controls for My shares and Shared with me.
  *
- * @param string|null $sort Requested sort value, or null when sorting uses table headers.
- * @param string|null $searchlabel Label for the search-only controls.
  * @return string HTML fragment.
  */
-function block_exaport_render_share_filter_controls(?string $sort, ?string $searchlabel = null): string {
-    if ($sort === null) {
-        $controls = block_exaport_render_search_control($searchlabel);
-    } else {
-        if (!in_array($sort, ['name-asc', 'name-desc', 'date-asc', 'date-desc'], true)) {
-            $sort = 'name-asc';
-        }
-        $controls = block_exaport_render_search_and_sort_controls(
-            $sort,
-            get_string('share_filter_updated', 'block_exaport'),
-            get_string('title', 'block_exaport')
-        );
-    }
+function block_exaport_render_share_filter_controls(): string {
+    $controls = block_exaport_render_search_control(get_string('share_filter_search_titles', 'block_exaport'));
     return $controls . block_exaport_render_entrytype_control('all', [
         'all' => 'share_filter_all_types',
         'item' => 'mixed',

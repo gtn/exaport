@@ -34,8 +34,9 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     var shareOwnerChips; // Container for the incoming sender selection chips.
     var shareClearOwners; // Clear the incoming sender selection.
     var shareOwnerWidget; // Searchable sender dropdown, refreshed after external selection changes.
-    var incomingSharesTable; // Incoming headers own their sort state without a sort dropdown.
-    var incomingSort = 'name-asc';
+    var shareTable;
+    var isIncomingShares;
+    var shareSort = 'name-asc';
     var sortAttributes = {
         name: 'data-item-name',
         type: 'data-item-type',
@@ -47,13 +48,13 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     };
 
     /**
-     * Return the active header sort for incoming shares, or the legacy dropdown sort.
+     * Return the share table's header sort or the Portfolio dropdown sort.
      *
      * @return {string}
      */
     function currentSort() {
-        if (incomingSharesTable) {
-            return incomingSort;
+        if (shareTable) {
+            return shareSort;
         }
         return sortSelect ? sortSelect.value : '';
     }
@@ -80,12 +81,13 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     }
 
     /**
-     * Restore incoming sorting only for fields actually offered by the table headers.
+     * Restore share sorting only for fields offered by the current table headers.
      */
-    function initIncomingSort() {
-        incomingSharesTable = document.querySelector('[data-region="incoming-shares-table"]');
-        incomingSort = 'name-asc';
-        if (!incomingSharesTable) {
+    function initShareSort() {
+        shareTable = document.querySelector('.exaport-share-overview-table');
+        isIncomingShares = shareTable && shareTable.matches('[data-region="incoming-shares-table"]');
+        shareSort = 'name-asc';
+        if (!shareTable) {
             return;
         }
         var requested = new URL(window.location.href).searchParams.get('sort');
@@ -93,12 +95,12 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             return;
         }
         var parts = requested.split('-');
-        var headings = incomingSharesTable.querySelectorAll('.exaport-sort-heading[data-sort-field]');
+        var headings = shareTable.querySelectorAll('.exaport-sort-heading[data-sort-field]');
         var validField = Array.from(headings).some(function(heading) {
             return heading.getAttribute('data-sort-field') === parts[0];
         });
         if (validField && parts.length === 2 && (parts[1] === 'asc' || parts[1] === 'desc')) {
-            incomingSort = requested;
+            shareSort = requested;
         } else {
             saveSort();
         }
@@ -157,7 +159,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         } else {
             url.searchParams.delete('entrytype');
         }
-        if (incomingSharesTable) {
+        if (isIncomingShares) {
             url.searchParams.delete('userid');
             Object.keys(selectedShareOwners).forEach(function(id) {
                 url.searchParams.append('userid', id);
@@ -187,7 +189,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         shareOwnerChips = shareFilters.querySelector('[data-region="sender-filter-chips"]');
         shareClearFilters = shareFilters.querySelector('[data-action="clear-filters"]');
         shareClearOwners = shareFilters.querySelector('[data-action="clear-senders"]');
-        if (incomingSharesTable) {
+        if (isIncomingShares) {
             initShareOwnerFilter(params.getAll('userid'));
             restoreShareScope(shareCourseSelect, params.get('filtercourseid'));
             if (shareCourseSelect) {
@@ -437,7 +439,6 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
                 shareClearFilters.hidden = !searchText && selectedEntryType === 'all';
             }
             shareFilters.querySelector('[data-region="no-matching-shares"]').hidden = hasMatches;
-            var shareTable = document.querySelector('.exaport-share-overview-table');
             if (shareTable) {
                 shareTable.hidden = !hasMatches;
             }
@@ -468,15 +469,15 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     }
 
     /**
-     * Keep incoming ties independent of earlier sorts and the database's initial row order.
+     * Keep ties independent of earlier sorts and the database's initial row order.
      *
-     * @param {HTMLElement} a First incoming row.
-     * @param {HTMLElement} b Second incoming row.
+     * @param {HTMLElement} a First share row.
+     * @param {HTMLElement} b Second share row.
      * @param {string} field Primary sort field.
      * @param {string} dir Primary sort direction.
      * @return {number}
      */
-    function compareIncomingItems(a, b, field, dir) {
+    function compareShareRows(a, b, field, dir) {
         var cmp = compareItems(a, b, field, dir) || compareItems(a, b, 'name', 'asc');
         if (cmp) {
             return cmp;
@@ -491,23 +492,40 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
     }
 
     /**
-     * Rebuild incoming sections using the real rows, so filtering and sorting never duplicate entries.
+     * Sort the loaded rows in either share overview.
      *
      * @param {string} field Sort field.
      * @param {string} dir Sort direction.
      */
-    function sortIncomingShares(field, dir) {
-        var table = incomingSharesTable;
-        var body = table.querySelector('tbody');
+    function sortShares(field, dir) {
+        var body = shareTable.querySelector('tbody');
         if (!body) {
             return;
         }
-        body.querySelectorAll('[data-share-group-header]').forEach(function(heading) {
-            heading.remove();
-        });
         var rows = Array.from(body.querySelectorAll('.exaport-flat-item'));
         rows.sort(function(a, b) {
-            return compareIncomingItems(a, b, field, dir);
+            return compareShareRows(a, b, field, dir);
+        });
+        if (isIncomingShares) {
+            groupIncomingShares(body, rows, field, dir);
+            return;
+        }
+        rows.forEach(function(row) {
+            body.appendChild(row);
+        });
+    }
+
+    /**
+     * Rebuild incoming sections using the sorted rows, keeping filtered rows available.
+     *
+     * @param {HTMLElement} body Table body.
+     * @param {HTMLElement[]} rows Sorted share rows.
+     * @param {string} field Sort field.
+     * @param {string} dir Sort direction.
+     */
+    function groupIncomingShares(body, rows, field, dir) {
+        body.querySelectorAll('[data-share-group-header]').forEach(function(heading) {
+            heading.remove();
         });
         var visible = rows.filter(function(row) {
             return row.style.display !== 'none';
@@ -578,7 +596,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             appendHeading(shareCourseSelect.options[shareCourseSelect.selectedIndex].text, courseRows.length, 'course');
             appendRows(courseRows);
             if (otherRows.length) {
-                appendHeading(table.getAttribute('data-other-courses') || '', otherRows.length, 'course');
+                appendHeading(shareTable.getAttribute('data-other-courses') || '', otherRows.length, 'course');
                 appendRows(otherRows);
             }
         } else {
@@ -620,7 +638,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
 
     /**
      * Sort visible items by reordering DOM elements within their parent container.
-     * Reads the current incoming header state or the legacy sort dropdown.
+     * Reads the share table's header sort or the Portfolio dropdown.
      */
     function sortItems() {
         var sortVal = currentSort(); // e.g. "date-desc", "name-asc"
@@ -631,8 +649,8 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         var field = parts[0];
         var dir = parts[1] || 'desc';
 
-        if (incomingSharesTable) {
-            sortIncomingShares(field, dir);
+        if (shareTable) {
+            sortShares(field, dir);
             return;
         }
 
@@ -704,14 +722,14 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         document.querySelectorAll('.exaport-sort-heading').forEach(function(heading) {
             heading.addEventListener('click', function(e) {
                 e.preventDefault();
-                if (!incomingSharesTable && !sortSelect) {
+                if (!shareTable && !sortSelect) {
                     return;
                 }
                 var field = heading.getAttribute('data-sort-field');
                 if (!field) {
                     return;
                 }
-                if (incomingSharesTable && !incomingSharesTable.contains(heading)) {
+                if (shareTable && !shareTable.contains(heading)) {
                     return;
                 }
 
@@ -725,14 +743,14 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
                     nextDir = field === 'date' || field === 'comments' ? 'desc' : 'asc';
                 }
 
-                if (incomingSharesTable) {
-                    incomingSort = field + '-' + nextDir;
+                var nextSort = field + '-' + nextDir;
+                if (shareTable) {
+                    shareSort = nextSort;
                     sortItems();
                     updateSortHeadings();
                     saveSort();
                     return;
                 }
-                var nextSort = field + '-' + nextDir;
                 if (!hasSortOption(nextSort)) {
                     return;
                 }
@@ -833,7 +851,7 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             subcategoriesCheckbox = document.getElementById('exaport-subcategories-checkbox');
             entryTypeSelect = document.getElementById('exaport-entrytype-select');
             shareFilters = document.querySelector('[data-region="exaport-share-filters"]');
-            initIncomingSort();
+            initShareSort();
             shareSenderGrouping = document.getElementById('exaport-group-by-sender');
             if (shareSenderGrouping) {
                 shareSenderGrouping.addEventListener('change', function() {
@@ -870,14 +888,12 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             // Replace native category select with a custom searchable dropdown.
             buildSearchableDropdown();
 
-            // Bind sort dropdown.
-            if (sortSelect) {
+            // Portfolio keeps the dropdown for both Tiles and Details.
+            if (sortSelect && !shareTable) {
                 sortSelect.addEventListener('change', function() {
                     sortItems();
                     updateSortHeadings();
-                    if (!shareFilters) {
-                        Prefs.savePreference('sort', sortSelect.value);
-                    }
+                    Prefs.savePreference('sort', sortSelect.value);
                     saveSort();
                 });
             }

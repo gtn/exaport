@@ -22,7 +22,6 @@ use block_exaport\share_overview;
 use block_exaport\output\my_shares_page;
 
 $courseid = required_param('courseid', PARAM_INT);
-$sort     = optional_param('sort', 'name-asc', PARAM_TEXT);
 
 block_exaport_require_login($courseid);
 
@@ -40,7 +39,7 @@ $rows = share_overview::get_my_shares($USER->id);
 if ($rows) {
     block_exaport_require_filter_js();
 }
-$searchcontrols = block_exaport_render_share_filter_controls($sort);
+$searchcontrols = block_exaport_render_share_filter_controls();
 $page = new my_shares_page($rows, $courseid, $searchcontrols);
 echo $PAGE->get_renderer('block_exaport')->render($page);
 

@@ -47,15 +47,7 @@
                    data-other-courses="{{#str}} othercourses, block_exaport {{/str}}">
                 <thead>
                     <tr>
-                        {{#columns}}
-                            <th scope="col">
-                                <button type="button"
-                                        class="exaport-sort-heading btn btn-link p-0 align-baseline font-weight-bold fw-bold"
-                                        data-sort-field="{{sortfield}}">
-                                    {{label}} <span class="exaport-sort-arrow" aria-hidden="true"></span>
-                                </button>
-                            </th>
-                        {{/columns}}
+                        {{> block_exaport/share_sort_headings }}
                         {{#hascopyactions}}
                             <th scope="col" class="text-nowrap">{{#str}} actions {{/str}}</th>
                         {{/hascopyactions}}

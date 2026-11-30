@@ -3686,13 +3686,22 @@ function block_exaport_require_filter_js($childrenmap = [], $preselectedcategory
 
 
 /**
- * Renders the shared search input.
+ * Get the visible text of an entry title for plain-text display and searching.
  *
- * @param string|null $searchlabel Label for the search input.
+ * @param string|null $title Stored title.
+ * @return string Title text to escape when rendering as HTML.
+ */
+function block_exaport_get_title_text(?string $title): string {
+    return html_entity_decode(strip_tags(format_string($title)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
+ * Renders the shared title search input.
+ *
  * @return string HTML fragment.
  */
-function block_exaport_render_search_control(?string $searchlabel = null): string {
-    $searchlabel = $searchlabel ?? get_string('search');
+function block_exaport_render_search_control(): string {
+    $searchlabel = get_string('share_filter_search_titles', 'block_exaport');
     $searchid = 'exaport-search';
     $html = '<div class="flex-grow-1" style="min-width: 150px; max-width: 300px;">';
     $html .= '<label class="sr-only" for="' . s($searchid) . '">' . s($searchlabel) . '</label>';
@@ -3716,7 +3725,7 @@ function block_exaport_render_search_control(?string $searchlabel = null): strin
 function block_exaport_render_search_and_sort_controls($selectedsort, bool $allowcategorysort = false, bool $allowtypesort = false) {
     $html = block_exaport_render_search_control();
     $datelabel = get_string('date', 'block_exaport');
-    $namelabel = get_string('name', 'block_exaport');
+    $namelabel = get_string('title', 'block_exaport');
 
     // Sort dropdown.
     $sortid = 'exaport-sort-select';
@@ -3777,7 +3786,7 @@ function block_exaport_render_entrytype_control($entrytype, array $options = [
  * @return string HTML fragment.
  */
 function block_exaport_render_share_filter_controls(): string {
-    $controls = block_exaport_render_search_control(get_string('share_filter_search_titles', 'block_exaport'));
+    $controls = block_exaport_render_search_control();
     return $controls . block_exaport_render_entrytype_control('all', [
         'all' => 'share_filter_all_types',
         'item' => 'mixed',

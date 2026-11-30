@@ -105,14 +105,15 @@ class view_card extends card {
              'data-bs-title'  => get_string('view', 'block_exaport')]);
 
         $sharedicon = block_exaport_render_share_icon($share);
+        $title = block_exaport_get_title_text($view->name);
 
         $data = $this->base_icons() + [
-            'viewnamelower'  => strtolower($view->name),
+            'viewnamelower'  => \core_text::strtolower($title),
             'catids'         => implode(',', $catids),
             'timemodified'   => (int)$view->timemodified,
             'viewid'         => (int)$view->id,
             'url'            => $url,
-            'viewname'       => $view->name,
+            'viewname'       => $title,
             'isownview'      => $isownview,
             'editurl'        => $editurl,
             'deleteurl'      => $deleteurl,

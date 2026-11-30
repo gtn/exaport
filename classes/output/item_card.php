@@ -109,6 +109,7 @@ class item_card extends card {
 
         $iconTypeProps = block_exaport_item_icon_type_options($item->type);
         $typelabel     = get_string($item->type, 'block_exaport');
+        $title = block_exaport_get_title_text($item->name);
 
         $introtext = '';
         if (!empty($item->intro)) {
@@ -129,7 +130,7 @@ class item_card extends card {
         }
 
         return $this->base_icons() + [
-            'itemnamelower' => strtolower($item->name),
+            'itemnamelower' => \core_text::strtolower($title),
             'itemtype'      => $item->type,
             'catids'        => implode(',', $itemcatids),
             'timemodified'  => (int)$item->timemodified,
@@ -138,7 +139,7 @@ class item_card extends card {
             'sharedsummary' => $this->showsharingstatus && $share->is_shared()
                 ? block_exaport_get_share_summary($share) : '',
             'url'           => $url,
-            'itemname'      => $item->name,
+            'itemname'      => $title,
             'isownitem'     => $isownitem,
             'editurl'       => $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
                                . '&id=' . $item->id . '&action=edit' . $cattype,

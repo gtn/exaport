@@ -84,16 +84,17 @@ class category_card extends card {
 
         $sharedicon = $share->is_shared() ? block_exaport_render_share_icon($share)
             : ($isshared ? block_exaport_fontawesome_icon('share-nodes', 'solid', 1) : '');
+        $title = block_exaport_get_title_text($tilename);
 
         return $this->base_icons() + [
             'outerclasses'   => $outerclasses,
-            'tilenamelower'  => strtolower($tilename),
+            'tilenamelower'  => \core_text::strtolower($title),
             'isparenttile'   => $isparenttile,
             'isshared'       => $isshared,
             'tiletargetid'   => $tiletargetid,
             'tilefixedclass' => $tilefixedclass,
             'tileurl'        => $tileurl,
-            'tilename'       => $tilename,
+            'tilename'       => $title,
             'typemine'       => ($this->type == 'mine'),
             'editurl'        => $CFG->wwwroot . '/blocks/exaport/category.php?courseid=' . $this->courseid
                                 . '&id=' . $this->category->id . '&action=edit',

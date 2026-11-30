@@ -173,6 +173,7 @@ $string['exportcomment'] = 'Dit is een ge&euml;xporteerd bestand uit Exabis ePor
 $string['comment'] = 'Commentaar';
 $string['commentshouldnotbeempty'] = 'Je moet een commentaar invoeren.';
 $string['title'] = 'Opschrift';
+$string['share_filter_search_titles'] = 'Titels zoeken';
 $string['titlenotemtpy'] = 'Je moet een titel invoeren.';
 $string['intro'] = 'Inhoud';
 $string['intronotempty'] = 'Je moet hier inhoud invoeren.';

@@ -907,7 +907,7 @@ $useManualTable = ($layout == 'flat');
 $table->head = array();
 
 $table->head['name'] = '<a href="#" class="exaport-sort-heading" data-sort-field="name">'
-    . get_string("name", "block_exaport") . ' <span class="exaport-sort-arrow"></span></a>';
+    . get_string('title', 'block_exaport') . ' <span class="exaport-sort-arrow"></span></a>';
 
 $table->head['type'] = '<a href="#" class="exaport-sort-heading" data-sort-field="type">'
     . get_string("type", "block_exaport") . ' <span class="exaport-sort-arrow"></span></a>';
@@ -1089,7 +1089,7 @@ foreach ($flatItemRows as $flatRow) {
     ]);
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
-    $row->attributes['data-item-name'] = strtolower($flatRow['item']->name);
+    $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($flatRow['item']->name));
     $row->attributes['data-item-type'] = $flatRow['item']->type;
     $row->attributes['data-item-date'] = (int)$flatRow['item']->timemodified;
     $row->attributes['data-category-ids'] = implode(',', array_map(function($cat) {
@@ -1112,7 +1112,7 @@ foreach ($folderItemRows as $folderRow) {
     ]);
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
-    $row->attributes['data-item-name'] = strtolower($folderRow['item']->name);
+    $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($folderRow['item']->name));
     $row->attributes['data-item-type'] = $folderRow['item']->type;
     $row->attributes['data-item-date'] = (int)$folderRow['item']->timemodified;
     $table->data[] = $row;
@@ -1336,7 +1336,7 @@ function block_exaport_render_view_table_row(\stdClass $view, int $courseid, str
     $row->attributes['data-entry-type'] = 'view';
     // html_writer::table() escapes all attribute values via html_writer::attributes(),
     // so we do NOT call s() here — that would double-encode the values.
-    $row->attributes['data-item-name'] = strtolower($view->name);
+    $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($view->name));
     $row->attributes['data-item-type'] = 'view';
     $row->attributes['data-item-date'] = (int)$view->timemodified;
     $viewcatids = array_map('intval', array_column($view->flatcategories ?? [], 'id'));
@@ -1482,7 +1482,7 @@ function block_exaport_category_template_tile($category, $courseid, $type, $curr
     $tileTargetId = $parentcategory ? $parentcategory->id : $category->id;
     $tileClasses .= ' excomdos_tile_category id-' . $tileTargetId;
     $categoryContent .= '<div class="' . $tileClasses . '"'
-        . $pinnedAttr . ' data-item-name="' . s(strtolower($tileName)) . '">
+        . $pinnedAttr . ' data-item-name="' . s(core_text::strtolower(block_exaport_get_title_text($tileName))) . '">
         <div class="excomdos_tilehead">
                 <span class="excomdos_tileinfo">';
     if ($parentcategory) {
@@ -1562,7 +1562,10 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
     $url = !empty($item->extern_item_url) ? $item->extern_item_url
         : $CFG->wwwroot . '/blocks/exaport/shared_item.php?courseid=' . $courseid . '&access=portfolio/id/' . $item->userid . '&itemid=' . $item->id;
     $itemContent .= '
-        <div class="excomdos_tile excomdos_tile_item exaport-flat-item id-' . $item->id . '" data-entry-type="item" data-item-name="' . s(strtolower($item->name)) . '" data-item-type="' . s($item->type) . '" data-category-ids="' . s(implode(',', $itemcatids)) . '" data-item-date="' . (int)$item->timemodified . '">
+        <div class="excomdos_tile excomdos_tile_item exaport-flat-item id-' . $item->id . '" data-entry-type="item"'
+        . ' data-item-name="' . s(core_text::strtolower(block_exaport_get_title_text($item->name))) . '"'
+        . ' data-item-type="' . s($item->type) . '" data-category-ids="' . s(implode(',', $itemcatids))
+        . '" data-item-date="' . (int)$item->timemodified . '">
             <div class="excomdos_tilehead">
                     <span class="excomdos_tileinfo">';
     $iconTypeProps = block_exaport_item_icon_type_options($item->type);
@@ -1738,7 +1741,8 @@ function block_exaport_view_list_item(\stdClass $view, int $courseid, string $ty
         }
     }
     return '<div class="excomdos_tile excomdos_tile_item exaport-flat-item" data-entry-type="view" data-item-name="'
-        . s(strtolower($view->name)) . '" data-item-type="view" data-category-ids="' . s(implode(',', $viewcatids)) . '" data-item-date="'
+        . s(core_text::strtolower(block_exaport_get_title_text($view->name))) . '" data-item-type="view"'
+        . ' data-category-ids="' . s(implode(',', $viewcatids)) . '" data-item-date="'
         . (int)$view->timemodified . '"><a href="' . s($url) . '">'
         . format_string($view->name) . '</a></div>';
 }

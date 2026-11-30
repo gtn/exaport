@@ -105,7 +105,7 @@ class shared_with_me_page implements renderable, templatable {
             $coursename = isset($courses[$row->courseid])
                 ? format_string($courses[$row->courseid]->fullname)
                 : $unspecifiedcourse;
-            $title = format_string($row->title);
+            $title = block_exaport_get_title_text($row->title);
             $timemodified = (int)($row->timemodified ?? 0);
             $copyform = $copyfields && $row->entity_type === 'category'
                 ? $copyfields + ['categoryid' => (int)$row->id] : null;
@@ -115,7 +115,7 @@ class shared_with_me_page implements renderable, templatable {
                 'typeicon'        => $this->build_type_icon($row),
                 'typelabel'       => get_string($row->entity_type, 'block_exaport'),
                 'title'           => $title,
-                'titlenamelower'  => core_text::strtolower(html_entity_decode(strip_tags($title))),
+                'titlenamelower'  => core_text::strtolower($title),
                 'entitytype'      => $row->entity_type,
                 'entityid'        => (int)$row->id,
                 'timemodified'    => $timemodified,

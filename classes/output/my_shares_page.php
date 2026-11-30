@@ -65,13 +65,13 @@ class my_shares_page implements renderable, templatable {
             $share = $row->shareinfo ??
                 \block_exaport\share_overview::build_share_info($row->entity_type, (int)$row->id, $row);
             $tooltip = block_exaport_get_share_tooltip($share);
-            $title = format_string($row->title);
+            $title = block_exaport_get_title_text($row->title);
             $timemodified = (int)($row->timemodified ?? 0);
             $exportedrows[] = [
                 'typeicon'       => $this->build_type_icon($row),
                 'typelabel'      => get_string($row->entity_type, 'block_exaport'),
                 'title'          => $title,
-                'titlenamelower' => core_text::strtolower(html_entity_decode(strip_tags($title))),
+                'titlenamelower' => core_text::strtolower($title),
                 'entitytype'     => $row->entity_type,
                 'entityid'       => (int)$row->id,
                 'timemodified'   => $timemodified,

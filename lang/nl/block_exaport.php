@@ -63,6 +63,7 @@ $string['categorysaved'] = 'Categorie toegevoegd.';
 $string['categoryedited'] = 'Categorie opgeslagen.';
 $string['categorydeleted'] = 'Categorie verwijderd.';
 $string['date'] = 'Datum';
+$string['share_filter_updated'] = 'Laatst bijgewerkt';
 $string['dontincludeurl'] = 'Vink dit hokje aan om de bladwijzer los te maken van de URL.';
 $string['duplicatedurl'] = 'Je hebt van deze URL al een bladwijzer gemaakt.';
 $string['editcategories'] = 'Bewerk categorie&euml;n';

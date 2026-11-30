@@ -3724,7 +3724,7 @@ function block_exaport_render_search_control(): string {
  */
 function block_exaport_render_search_and_sort_controls($selectedsort, bool $allowcategorysort = false, bool $allowtypesort = false) {
     $html = block_exaport_render_search_control();
-    $datelabel = get_string('date', 'block_exaport');
+    $datelabel = get_string('share_filter_updated', 'block_exaport');
     $namelabel = get_string('title', 'block_exaport');
 
     // Sort dropdown.

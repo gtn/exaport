@@ -147,7 +147,7 @@ class item_card extends card {
                                . '&id=' . $item->id . '&action=delete&categoryid=' . $categoryid . $cattype,
             'hascomments'   => $commentcount > 0,
             'commentcount'  => $commentcount,
-            'dateformatted' => date('d.m.Y H:i', $item->timemodified),
+            'dateformatted' => userdate($item->timemodified),
             'typeicon'      => '<i class="icon fa fa-' . s($iconTypeProps['iconName']) . ' fa-fw me-1"'
                                . ' data-bs-toggle="tooltip" data-bs-placement="top"'
                                . ' data-bs-title="' . s($typelabel) . '"></i>',

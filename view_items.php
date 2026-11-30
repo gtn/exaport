@@ -918,7 +918,7 @@ if ($useManualTable) {
 }
 
 $table->head['date'] = '<a href="#" class="exaport-sort-heading" data-sort-field="date">'
-    . get_string("date", "block_exaport") . ' <span class="exaport-sort-arrow"></span></a>';
+    . get_string('share_filter_updated', 'block_exaport') . ' <span class="exaport-sort-arrow"></span></a>';
 
 $table->head['icons'] = '';
 

@@ -912,16 +912,11 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             }
             bindSortHeadings();
 
-            // If state was restored from session, render chips and apply filters.
-            var sortField = currentSort().split('-')[0];
-            var sortOnLoad = sortField === 'category' || sortField === 'type';
-            if (shareFilters) {
-                // The overview queries return each type separately, so sort the combined list on load.
-                filterItems();
-            } else if (restoredFromSession) {
+            var filterOnLoad = shareFilters || restoredFromSession
+                || (entryTypeSelect && entryTypeSelect.value && entryTypeSelect.value !== 'all');
+            if (restoredFromSession) {
                 renderChips();
-                filterItems();
-            } else if (preSelectedCategoryId && preSelectedCategoryId > 0 && categorySelect) {
+            } else if (!shareFilters && preSelectedCategoryId > 0 && categorySelect) {
                 // Pre-select category if provided (e.g. when navigating from folder view).
                 var catName = '';
                 for (var i = 0; i < categorySelect.options.length; i++) {
@@ -936,13 +931,15 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
                         subcategoriesCheckbox.checked = true;
                     }
                     renderChips();
+                    filterOnLoad = true;
                 }
-                if (catName || sortOnLoad) {
-                    filterItems();
-                }
-            } else if (sortOnLoad || (entryTypeSelect && entryTypeSelect.value && entryTypeSelect.value !== 'all')) {
-                // Category and Type sorts need the combined entries from both queries.
+            }
+
+            // PHP loads each entry type separately. Apply the selected order to the combined rows.
+            if (filterOnLoad) {
                 filterItems();
+            } else {
+                sortItems();
             }
             updateSortHeadings();
         }

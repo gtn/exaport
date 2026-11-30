@@ -1551,8 +1551,20 @@ return [
         'Show items from other users in your shared categories',
     ],
     'show_items_from_other_users_help' => [
-        'Falls Sie eine oder mehrere Ihrer Kategorien geteilt haben, können andere Nutzer/innen Einträge zu Ihren Kategorien hinzufügen. Mit diesem Kontrollkästchen können Sie entscheiden, ob Sie die Einträge sehen möchten.',
-        'In case you shared one or more of your categories, other users are able to add items into your categories. With this checkbox you can decide if you want to see them, or not.',
+        'Aktivieren Sie dieses Kästchen, um Einträge zu sehen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von Ihren Kursleitenden. Ist das Kästchen deaktiviert, zeigt Ihr Portfolio nur Ihre eigenen Einträge. Ihre Auswahl wird gespeichert.',
+        'Tick this box to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.',
+    ],
+    'sharedcategoryitemstour_name' => [
+        'Exaport: Einträge von anderen Personen',
+        'Exaport: Items added by others',
+    ],
+    'sharedcategoryitemstour_description' => [
+        'Erklärt, wie Sie Einträge anzeigen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben.',
+        'Explains how to show items that other people added to your shared categories.',
+    ],
+    'sharedcategoryitemstour_title' => [
+        'Einträge von anderen Personen',
+        'Items added by others',
     ],
     'layout_mode_folder' => [
         'Hierarchisch',

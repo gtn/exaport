@@ -1,0 +1,20 @@
+{
+  "name": "sharedcategoryitemstour_name,block_exaport",
+  "description": "sharedcategoryitemstour_description,block_exaport",
+  "pathmatch": "/blocks/exaport/view_items.php%",
+  "enabled": 1,
+  "endtourlabel": "",
+  "displaystepnumbers": false,
+  "configdata": "{\"placement\":\"bottom\",\"orphan\":false,\"backdrop\":true,\"reflex\":false,\"filtervalues\":{\"cssselector\":[\"#exaport #exaport-show-otherusers-checkbox\"]},\"block_exaport_tour\":\"shared-category-items\"}",
+  "steps": [
+    {
+      "title": "sharedcategoryitemstour_title,block_exaport",
+      "content": "show_items_from_other_users_help,block_exaport",
+      "contentformat": 1,
+      "targettype": 0,
+      "targetvalue": "#exaport #exaport-show-otherusers-checkbox",
+      "sortorder": 0,
+      "configdata": "{}"
+    }
+  ]
+}

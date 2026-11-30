@@ -415,6 +415,11 @@ $string['sharing_load_groups_error'] = 'De groepenlijst kon niet worden geladen.
 $string['sharing_groups_not_ready'] = 'De groepsselectie is nog niet geladen. Wacht tot deze is geladen of probeer opnieuw te laden voordat je opslaat.';
 
 // Document-upload User tours.
+$string['show_items_from_other_users'] = 'Toon items die anderen aan mijn gedeelde categorieën hebben toegevoegd';
+$string['show_items_from_other_users_help'] = 'Vink dit vakje aan om items te zien die anderen aan je gedeelde categorieën hebben toegevoegd, bijvoorbeeld documenten van je trainer. Als het vakje uit staat, zie je in Mijn Portfolio alleen je eigen items. Je keuze wordt opgeslagen.';
+$string['sharedcategoryitemstour_name'] = 'Exaport: Items die anderen hebben toegevoegd';
+$string['sharedcategoryitemstour_description'] = 'Legt uit hoe je items kunt tonen die anderen aan je gedeelde categorieën hebben toegevoegd.';
+$string['sharedcategoryitemstour_title'] = 'Items die anderen hebben toegevoegd';
 $string['uploadtour_create_name'] = 'Exaport: Een document uploaden';
 $string['uploadtour_create_description'] = 'Legt uit waar je documenten uploadt en hoe je een portfolio-object met de inhoud opslaat.';
 $string['uploadtour_title_title'] = 'Een document uploaden';

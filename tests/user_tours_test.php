@@ -58,11 +58,12 @@ final class user_tours_test extends \advanced_testcase {
         $before = $DB->get_records('tool_usertours_tours');
         user_tours::register();
         $first = $this->guides();
-        $this->assertSame(['item-content'], array_keys($first));
-        $this->assertCount(count($before) + 1, $DB->get_records('tool_usertours_tours'));
+        $this->assertEqualsCanonicalizing(['item-content', 'shared-category-items'], array_keys($first));
+        $this->assertCount(count($before) + 2, $DB->get_records('tool_usertours_tours'));
+        $this->assertCount(2, $first['item-content']->get_steps());
+        $this->assertCount(1, $first['shared-category-items']->get_steps());
         foreach ($first as $guide) {
             $this->assertTrue($guide->is_enabled());
-            $this->assertCount(2, $guide->get_steps());
             $this->assertSame(1, $guide->get_config('showtourwhen', 1));
             $this->assertSame(1, $guide->get_config('block_exaport_tour_version'));
         }
@@ -115,7 +116,7 @@ final class user_tours_test extends \advanced_testcase {
         unset_config('usertourssignature', 'block_exaport');
 
         user_tours::register();
-        $this->assertSame(['item-content'], array_keys($this->guides()));
+        $this->assertEqualsCanonicalizing(['item-content', 'shared-category-items'], array_keys($this->guides()));
         $this->assertEquals($record, $DB->get_record('tool_usertours_tours', ['id' => $guide->get_id()]));
         $this->assertEquals($steps, $DB->get_records('tool_usertours_steps', ['tourid' => $guide->get_id()]));
         $this->assertEquals($completed, $DB->get_records('user_preferences', ['name' => $completionkey]));
@@ -177,7 +178,7 @@ final class user_tours_test extends \advanced_testcase {
         unset_config('usertourssignature', 'block_exaport');
         user_tours::register();
         $this->assertEquals($record, $DB->get_record('tool_usertours_tours', ['id' => $guide->get_id()]));
-        $this->assertCount(1, $this->guides());
+        $this->assertCount(2, $this->guides());
     }
 
     public function test_completed_separate_guides_are_retired_for_every_user_on_upgrade(): void {
@@ -211,7 +212,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('tool_usertours_tours', ['id' => $old[0]->get_id()]),
             'The upgrade step must leave tour APIs to the deferred task.');
         $this->runAdhocTasks(task\register_user_tours::class);
-        $this->assertSame(['item-content'], array_keys($this->guides()));
+        $this->assertEqualsCanonicalizing(['item-content', 'shared-category-items'], array_keys($this->guides()));
         $updated = $this->guides()['item-content'];
         $this->assertSame(1, $updated->get_config('block_exaport_tour_version'));
         foreach ($old as $guide) {
@@ -261,7 +262,7 @@ final class user_tours_test extends \advanced_testcase {
             $manager->rename_table($temporary, $original->getName());
         }
         user_tours::register();
-        $this->assertCount(1, $this->guides());
+        $this->assertCount(2, $this->guides());
     }
 
     public function test_install_recovery_and_upgrade_queue_one_registration_task(): void {
@@ -275,7 +276,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertSame([], $this->guides(), 'Install callbacks must not call the User tours API.');
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
-        $this->assertCount(1, $this->guides());
+        $this->assertCount(2, $this->guides());
 
         user_tours::uninstall();
         set_config('version', 2026111301, 'block_exaport');
@@ -283,8 +284,8 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertSame([], $this->guides(), 'Upgrade must defer calls to the User tours API.');
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
-        $this->assertCount(1, $this->guides());
-        $this->assertSame('2026111800', get_config('block_exaport', 'version'));
+        $this->assertCount(2, $this->guides());
+        $this->assertSame('2026113000', get_config('block_exaport', 'version'));
     }
 
     public function test_queued_registration_task_is_idempotent(): void {
@@ -292,7 +293,7 @@ final class user_tours_test extends \advanced_testcase {
         xmldb_block_exaport_install();
         $this->runAdhocTasks(task\register_user_tours::class);
         $before = array_map(static fn($guide) => $guide->get_id(), $this->guides());
-        $this->assertCount(1, $before);
+        $this->assertCount(2, $before);
         \core\task\manager::queue_adhoc_task(new task\register_user_tours(), true);
         $this->runAdhocTasks(task\register_user_tours::class);
         $this->assertSame($before, array_map(static fn($guide) => $guide->get_id(), $this->guides()));
@@ -331,7 +332,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
 
         $this->runAdhocTasks(task\register_user_tours::class);
-        $this->assertCount(1, $this->guides());
+        $this->assertCount(2, $this->guides());
         $this->assertNotFalse(get_config('block_exaport', 'usertourssignature'));
         $this->assertSame([], \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
     }
@@ -373,6 +374,23 @@ final class user_tours_test extends \advanced_testcase {
         // Native client-side filtering excludes confirmation/read-only pages without an Add button.
         $this->assertSame(['#exaport button.exaport-item-content-add-button'],
             $guide->get_filter_values('cssselector'));
+    }
+
+    public function test_shared_category_items_guide_matches_portfolio_and_points_to_checkbox(): void {
+        user_tours::register();
+        $guide = $this->guides()['shared-category-items'];
+        $matches = \tool_usertours\cache::get_matching_tourdata(new \moodle_url('/blocks/exaport/view_items.php', ['courseid' => 7]));
+        $this->assertArrayHasKey($guide->get_id(), $matches);
+        $matches = \tool_usertours\cache::get_matching_tourdata(new \moodle_url('/blocks/exaport/item.php', ['courseid' => 7]));
+        $this->assertArrayNotHasKey($guide->get_id(), $matches);
+
+        $selector = '#exaport #exaport-show-otherusers-checkbox';
+        $this->assertSame([$selector], $guide->get_filter_values('cssselector'));
+        $steps = $guide->get_steps();
+        $this->assertCount(1, $steps);
+        $step = reset($steps);
+        $this->assertSame($selector, $step->get_targetvalue());
+        $this->assertSame('show_items_from_other_users_help,block_exaport', $step->get_content());
     }
 
     public function test_uninstall_removes_only_exaport_guides(): void {
@@ -496,7 +514,8 @@ final class user_tours_test extends \advanced_testcase {
         $source = file_get_contents(__DIR__ . '/../classes/local/user_tours.php');
         file_put_contents($directory . '/classes/local/user_tours.php',
             str_replace('namespace block_exaport\\local;', 'namespace ' . $namespace . ';', $source));
-        file_put_contents($directory . '/db/usertours/item_content.json', '{');
+        copy(__DIR__ . '/../db/usertours/item_content.json', $directory . '/db/usertours/item_content.json');
+        file_put_contents($directory . '/db/usertours/shared_category_items.json', '{');
         require($directory . '/classes/local/user_tours.php');
         $registrar = $namespace . '\\user_tours';
 
@@ -528,10 +547,10 @@ final class user_tours_test extends \advanced_testcase {
             $lock->release();
         }
 
-        copy(__DIR__ . '/../db/usertours/item_content.json', $directory . '/db/usertours/item_content.json');
+        copy(__DIR__ . '/../db/usertours/shared_category_items.json', $directory . '/db/usertours/shared_category_items.json');
         $registrar::register();
         $this->assertNotSame('earlier-release', get_config('block_exaport', 'usertourssignature'));
-        $this->assertCount(1, $this->guides());
+        $this->assertCount(2, $this->guides());
         foreach ($this->guides() as $guide) {
             $this->assertSame(1, $guide->get_config('block_exaport_tour_version'));
         }

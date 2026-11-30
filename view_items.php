@@ -639,13 +639,7 @@ if ($type == 'mine' && $layout == 'folder') {
     block_exaport_print_create_button($courseid, $categoryid, $type);
     echo '</div>';
     echo '</div>';
-    // Show other users checkbox for folder mode.
-    echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-show-otherusers-checkbox"' . ($show_otherusers ? ' checked="checked"' : '') . '> ';
-    echo get_string('show_items_from_other_users', 'block_exaport');
-    echo ' <span title="' . s(get_string('show_items_from_other_users_help', 'block_exaport')) . '" style="cursor:help;">&#9432;</span>';
-    echo '</label>';
-    echo '</div>';
+    block_exaport_print_other_users_filter((bool)$show_otherusers);
     echo '</div>';
     block_exaport_require_filter_js();
 } else if (($type == 'shared' || $type == 'sharedstudent') && $layout == 'folder') {
@@ -729,12 +723,7 @@ if ($type == 'mine' && $layout == 'folder') {
     // and toggling it while viewing another user's portfolio would silently reconfigure the
     // current user's own portfolio without any visible effect.
     if ($type == 'mine') {
-        echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-        echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-show-otherusers-checkbox"' . ($show_otherusers ? ' checked="checked"' : '') . '> ';
-        echo get_string('show_items_from_other_users', 'block_exaport');
-        echo ' <span title="' . s(get_string('show_items_from_other_users_help', 'block_exaport')) . '" style="cursor:help;">&#9432;</span>';
-        echo '</label>';
-        echo '</div>';
+        block_exaport_print_other_users_filter((bool)$show_otherusers);
     }
     // Row 3: "show items from subcategories" checkbox.
     echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
@@ -1161,6 +1150,21 @@ echo "</div>";
 echo block_exaport_wrapperdivend();
 
 echo $OUTPUT->footer();
+
+/**
+ * Print the filter for items others added to the viewer's Categories.
+ *
+ * @param bool $checked Whether to include these items
+ */
+function block_exaport_print_other_users_filter(bool $checked): void {
+    global $OUTPUT;
+
+    echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
+    echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-show-otherusers-checkbox"'
+        . ($checked ? ' checked="checked"' : '') . '> ' . get_string('show_items_from_other_users', 'block_exaport') . '</label>';
+    echo $OUTPUT->help_icon('show_items_from_other_users', 'block_exaport');
+    echo '</div>';
+}
 
 function block_exaport_get_item_comp_icon($item) {
     global $DB;

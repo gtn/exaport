@@ -63,7 +63,8 @@ $string['personalinformation_help'] = 'Der Block mit deinen persönlichen Daten 
 $string['cvinformation_help'] = 'Der Block mit deinen Lebenslaufdaten aus Exabis ePortfolio, wie: Ausbildung, Beschäftigung usw.<br><a href=\'{$a}\' target=\'_blank\' class=\'external-link\'>Lebenslauf anzeigen</a>';
 $string['items_help'] = 'Der Block mit deinen Seiten<br><a href=\'{$a}\' target=\'_blank\' class=\'external-link\'>Deine Seiten anzeigen</a>';
 $string['show_items_from_other_users'] = 'Einträge von anderen Nutzer/innen in deinen geteilten Kategorien anzeigen';
-$string['show_items_from_other_users_help'] = 'Falls du eine oder mehrere deiner Kategorien geteilt hast, können andere Nutzer/innen Einträge zu deinen Kategorien hinzufügen. Mit diesem Kontrollkästchen kannst du entscheiden, ob du die Einträge sehen möchtest.';
+$string['show_items_from_other_users_help'] = 'Aktiviere dieses Kästchen, um Einträge zu sehen, die andere Personen zu deinen geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von deinen Kursleitenden. Ist das Kästchen deaktiviert, zeigt dein Portfolio nur deine eigenen Einträge. Deine Auswahl wird gespeichert.';
+$string['sharedcategoryitemstour_description'] = 'Erklärt, wie du Einträge anzeigst, die andere Personen zu deinen geteilten Kategorien hinzugefügt haben.';
 $string['desp_categories'] = '
     Erzählungen, Rollenspielszenen, Gedichte, Collagen
     Lebenslauf

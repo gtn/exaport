@@ -1048,21 +1048,22 @@ foreach ($items as $item) {
 
         $icons .= block_exaport_get_item_comp_icon($item);
 
-        if ($type == 'mine') {
+        if ($type === 'mine') {
             $share = \block_exaport\item_helper::build_share_info($item);
             $icons .= block_exaport_render_share_icon($share);
-            $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid . '&id=' . $item->id . '&action=edit">'
-                . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1)
-                //                    .'<img src="pix/edit.png" alt="'.get_string("edit").'" />'
-                . '</a>';
-            if ($allowedit = block_exaport_item_is_editable($item->id)) {
-                $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid . '&id=' . $item->id .
-                    '&action=delete&categoryid=' . $categoryid . '">'
-                    . block_exaport_fontawesome_icon('trash-can', 'regular', 1, [], [], [], '', [], [], [], ['exaport-remove-icon'])
-                    //                        .'<img src="pix/del.png" alt="'.get_string("delete").'"/>'
+            if ((int)$item->userid === (int)$USER->id) {
+                $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
+                    . '&id=' . $item->id . '&action=edit">'
+                    . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1)
                     . '</a>';
-            } else {
-                $icons .= '<img src="pix/deleteview.png" alt="' . get_string("delete") . '">';
+                if (block_exaport_item_is_editable($item->id)) {
+                    $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
+                        . '&id=' . $item->id . '&action=delete&categoryid=' . $categoryid . '">'
+                        . block_exaport_fontawesome_icon('trash-can', 'regular', 1, [], [], [], '', [], [], [], ['exaport-remove-icon'])
+                        . '</a>';
+                } else {
+                    $icons .= '<img src="pix/deleteview.png" alt="' . get_string('delete') . '">';
+                }
             }
         }
     }

@@ -419,6 +419,7 @@ $string['sharing_groups_not_ready'] = 'De groepsselectie is nog niet geladen. Wa
 
 // Document-upload User tours.
 $string['show_items_from_other_users'] = 'Toon items die anderen aan mijn gedeelde categorieën hebben toegevoegd';
+$string['page_owner'] = 'Pagina-eigenaar: {$a}';
 $string['show_items_from_other_users_help'] = 'Vink dit vakje aan om items te zien die anderen aan je gedeelde categorieën hebben toegevoegd, bijvoorbeeld documenten van je trainer. Als het vakje uit staat, zie je in Mijn Portfolio alleen je eigen items. Je keuze wordt opgeslagen.';
 $string['sharedcategoryitemstour_name'] = 'Exaport: Items die anderen hebben toegevoegd';
 $string['sharedcategoryitemstour_description'] = 'Legt uit hoe je items kunt tonen die anderen aan je gedeelde categorieën hebben toegevoegd.';

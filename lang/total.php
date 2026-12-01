@@ -1554,6 +1554,10 @@ return [
         'Einträge von anderen Nutzer/innen in Ihren geteilten Kategorien anzeigen',
         'Show items from other users in your shared categories',
     ],
+    'page_owner' => [
+        'Seiteninhaber/in: {$a}',
+        'Page owner: {$a}',
+    ],
     'show_items_from_other_users_help' => [
         'Aktivieren Sie dieses Kästchen, um Einträge zu sehen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von Ihren Kursleitenden. Ist das Kästchen deaktiviert, zeigt Ihr Portfolio nur Ihre eigenen Einträge. Ihre Auswahl wird gespeichert.',
         'Tick this box to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.',

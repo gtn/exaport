@@ -32,6 +32,7 @@
         commentlabel    - Localised comment count tooltip string
         isshared        - Boolean: item is shared (show share icon in footer)
         sharedicon      - Pre-rendered HTML for share icon
+        pageownericon   - Pre-rendered owner indicator for Pages contributed by another user
         categorybadges  - Pre-rendered HTML for category badge pills (flat mode only, may be empty)
 }}
 <div class="col mb-4 exaport-flat-item"
@@ -43,6 +44,7 @@
     <div class="card card-eportfolio h-100 excomdos_tile excomdos_tile_item id-{{itemid}}">
         <div class="card-top d-flex justify-content-between">
             <h5 class="card-title">
+                {{{pageownericon}}}
                 <a href="{{url}}">{{{typeicon}}}{{itemname}}</a>
             </h5>
             <span class="eportfolio-card-more">

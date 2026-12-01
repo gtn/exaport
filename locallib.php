@@ -20,6 +20,61 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/portfolio/caller.php');
 
 /**
+ * Attach owner icons to Pages already loaded for display.
+ *
+ * @param stdClass[] $items Visible Page records.
+ * @param int $viewerid Current user's ID.
+ */
+function block_exaport_add_page_owner_icons(array $items, int $viewerid): void {
+    global $DB, $OUTPUT;
+
+    $ownerids = array_diff(array_unique(array_column($items, 'userid')), [$viewerid, 0]);
+    if (!$ownerids) {
+        return;
+    }
+
+    $fields = 'u.' . implode(', u.', \core_user\fields::get_picture_fields());
+    [$ownersql, $params] = $DB->get_in_or_equal($ownerids, SQL_PARAMS_NAMED);
+    $owners = $DB->get_records_sql(
+        "SELECT $fields, u.deleted, ctx.id AS contextid
+           FROM {user} u
+      LEFT JOIN {context} ctx ON ctx.instanceid = u.id AND ctx.contextlevel = :usercontext
+          WHERE u.id $ownersql",
+        $params + ['usercontext' => CONTEXT_USER]
+    );
+    $icon = block_exaport_fontawesome_icon('circle-user', 'solid', 1, [], [], ['aria-hidden' => 'true']);
+    $icons = [];
+    foreach ($ownerids as $ownerid) {
+        $owner = $owners[$ownerid] ?? null;
+        $knownowner = $owner && !$owner->deleted;
+        $name = $knownowner ? fullname($owner) : get_string('unknownuser');
+        $label = get_string('page_owner', 'block_exaport', $name);
+        $indicator = $icon;
+        // Only use uploaded Moodle photos. An account without one keeps the person icon.
+        if ($knownowner && $owner->picture > 0 && $owner->contextid
+                && \core\output\user_picture::allow_view((int)$ownerid)) {
+            $indicator = $OUTPUT->user_picture($owner, [
+                'size' => 24,
+                'class' => 'rounded-circle',
+                'link' => false,
+                'alttext' => false,
+            ]);
+        }
+        $icons[$ownerid] = html_writer::span($indicator, 'exaport-page-owner me-1', [
+            'role' => 'img',
+            'tabindex' => 0,
+            'aria-label' => $label,
+            'data-bs-toggle' => 'tooltip',
+            'data-bs-title' => $label,
+            'title' => $label,
+        ]);
+    }
+    foreach ($items as $item) {
+        $item->pageownericon = $icons[$item->userid] ?? '';
+    }
+}
+
+/**
  * Render an item's category paths as Bootstrap badges.
  *
  * @param stdClass $item Item decorated with a flatcategories array.

@@ -140,6 +140,7 @@ class item_card extends card {
                 ? block_exaport_get_share_summary($share) : '',
             'url'           => $url,
             'itemname'      => $title,
+            'pageownericon' => $item->pageownericon ?? '',
             'isownitem'     => $isownitem,
             'editurl'       => $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
                                . '&id=' . $item->id . '&action=edit' . $cattype,

@@ -901,6 +901,11 @@ if ($layout == 'folder' && !($type === 'extern_category')) {
     echo '</div>';
 }
 
+// Legacy Tiles also show the owner when opening a received Category.
+if ($type === 'mine' || ($type === 'shared' && !$useBootstrapLayout && (int)$currentcategory->id !== -1)) {
+    block_exaport_add_page_owner_icons($items, (int)$USER->id);
+}
+
 echo '<div class="exaport-view-section exaport-view-details' . ($folderlayout == 'details' ? ' is-active' : '') . '" data-exaport-view="details"' . ($folderlayout == 'details' ? '' : ' style="display:none;"') . '>';
 $table = new html_table();
 $useManualTable = ($layout == 'flat');
@@ -994,6 +999,9 @@ foreach ($items as $item) {
     $rowdata['type'] = $imgtype;
 
     $rowdata['name'] = "<a href=\"" . s($url) . "\">" . format_string($item->name) . "</a>";
+    if ($type === 'mine') {
+        $rowdata['name'] = ($item->pageownericon ?? '') . $rowdata['name'];
+    }
     if ($item->intro) {
         $intro = file_rewrite_pluginfile_urls($item->intro, 'pluginfile.php', context_user::instance($item->userid)->id,
             'block_exaport', 'item_content', 'portfolio/id/' . $item->userid . '/itemid/' . $item->id);
@@ -1551,8 +1559,9 @@ function block_exaport_category_template_tile($category, $courseid, $type, $curr
 }
 
 function block_exaport_artefact_template_tile($item, $courseid, $type, $categoryid, $currentcategory) {
-    global $CFG, $USER, $DB;
+    global $CFG, $USER;
     $itemContent = '';
+    $ownericon = $item->pageownericon ?? '';
     $itemcatids = [];
     if (!empty($item->flatcategories) && is_array($item->flatcategories)) {
         foreach ($item->flatcategories as $cat) {
@@ -1624,18 +1633,8 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
             } else if (!$allowedit = block_exaport_item_is_editable($item->id)) {
                 $itemContent .= '<img src="pix/deleteview.png" alt="file">';
             }
-            if ($item->userid != $USER->id) {
-                $itemuser = $DB->get_record('user', ['id' => $item->userid]);
-                // user icon
-                $itemContent .= '<a class="" role="button" data-container="body"
-                            ' ./*data-toggle="popover" data-placement="bottom" // popover does not work in Firefox
-                            data-content="'.fullname($itemuser).'" tabindex="0" data-trigger="hover".*/
-                    '
-                            title="' . fullname($itemuser) . '">'
-                    . block_exaport_fontawesome_icon('circle-user', 'solid', 1)
-                    //                                        .'<img src="pix/personal.png">'
-                    . '</a>';
-                // echo '<img src="pix/personal.png" alt="'.fullname($itemuser).'" title="'.fullname($itemuser).'">';
+            if ($type === 'shared') {
+                $itemContent .= $ownericon;
             }
         }
     }
@@ -1647,7 +1646,7 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
                                     src="' . $CFG->wwwroot . '/blocks/exaport/item_thumb.php?item_id=' . $item->id . '"/></a>
         </div>
         <div class="exomdos_tiletitle">
-            <a href="' . $url . '">' . format_string($item->name) . '</a>
+            ' . ($type === 'mine' ? $ownericon : '') . '<a href="' . $url . '">' . format_string($item->name) . '</a>
             ' . block_exaport_render_item_category_badges($item) . '
         </div>
     </div>';

@@ -19,6 +19,7 @@ require_once(__DIR__ . '/inc.php');
 
 use block_exaport\category_template;
 use block_exaport\category_distributor;
+use block_exaport\output\category_template_editor;
 use block_exaport\view_template;
 use block_exaport\view_distributor;
 use function block_exaport\common\print_error;
@@ -271,100 +272,24 @@ $view_templates = view_template::get_starter_templates();
 $course_view_template = view_template::get_course_template($courseid);
 $view_settings = view_distributor::get_settings($courseid);
 
-// Get all template nodes for move operations.
-$all_template_nodes = $DB->get_records('block_exaport_course_templ', array('courseid' => $courseid), 'sortorder ASC');
-
-// Prepare nodes array for JavaScript.
-$js_nodes = array();
-foreach ($all_template_nodes as $node) {
-    $js_nodes[] = array(
-        'id' => $node->id,
-        'name' => $node->name,
-    );
-}
-
-// Initialize AMD module with configuration.
-$PAGE->requires->js_call_amd('block_exaport/category_distribution', 'init', array(
-    array(
-        'url' => $url->out(false),
-        'sesskey' => sesskey(),
-        'strings' => array(
-            'categoryNameRequired' => get_string('category_name_required', 'block_exaport'),
-            'selectParent' => get_string('move_category_select_parent', 'block_exaport'),
-            'moveToRoot' => get_string('move_to_root', 'block_exaport'),
-            'enterParentId' => get_string('enter_parent_id', 'block_exaport'),
-            'addSubcategory' => get_string('add_subcategory', 'block_exaport'),
-            'renameCategory' => get_string('rename_category', 'block_exaport'),
-            'moveCategory' => get_string('move_category', 'block_exaport'),
-            'addView' => get_string('add_view', 'block_exaport'),
-            'renameView' => get_string('rename_view', 'block_exaport'),
-            'viewNameRequired' => get_string('view_name_required', 'block_exaport'),
-            'save' => get_string('save', 'core'),
-            'confirmDistributeCategoriesTitle' => get_string('confirm_distribute_categories_title', 'block_exaport'),
-            'confirmDistributeCategoriesBody' => get_string('confirm_distribute_categories_body', 'block_exaport'),
-            'confirmDistributeViewsTitle' => get_string('confirm_distribute_views_title', 'block_exaport'),
-            'confirmDistributeViewsBody' => get_string('confirm_distribute_views_body', 'block_exaport'),
-            'distribute' => get_string('distribute', 'block_exaport'),
-        ),
-        'nodes' => $js_nodes,
-    )
-));
+category_template_editor::initialise($url, [
+    'addView' => get_string('add_view', 'block_exaport'),
+    'renameView' => get_string('rename_view', 'block_exaport'),
+    'viewNameRequired' => get_string('view_name_required', 'block_exaport'),
+    'confirmDistributeCategoriesTitle' => get_string('confirm_distribute_categories_title', 'block_exaport'),
+    'confirmDistributeCategoriesBody' => get_string('confirm_distribute_categories_body', 'block_exaport'),
+    'confirmDistributeViewsTitle' => get_string('confirm_distribute_views_title', 'block_exaport'),
+    'confirmDistributeViewsBody' => get_string('confirm_distribute_views_body', 'block_exaport'),
+    'distribute' => get_string('distribute', 'block_exaport'),
+]);
 
 block_exaport_print_header("category_distribution");
 echo html_writer::start_div('exaport-distribution');
 
 echo html_writer::tag('p', get_string('category_distribution_description', 'block_exaport'));
 
-// Section 1: Load Starter Template.
-echo $OUTPUT->heading(get_string('starter_template_select', 'block_exaport'), 3, 'mb-3');
-
-if (!empty($templates)) {
-    echo '<form method="post" action="' . $url->out() . '" id="load-template-form">';
-    echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-    echo '<input type="hidden" name="action" value="load_template">';
-    echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-4">';
-    echo '<select name="template_name" class="form-select w-auto mw-100">';
-    foreach ($templates as $template) {
-        echo '<option value="' . s($template['name']) . '">' . s($template['name']) . '</option>';
-    }
-    echo '</select> ';
-    echo '<button type="submit" class="btn btn-secondary" onclick="return confirm(' .
-        json_encode(get_string('starter_template_load_confirm', 'block_exaport')) . ');">' .
-        get_string('starter_template_load', 'block_exaport') . '</button>';
-    echo '</div>';
-    echo '</form>';
-} else {
-    echo '<p>' . get_string('invalid_template_json', 'block_exaport') . '</p>';
-}
-
-// Section 2: Current Template.
-echo $OUTPUT->heading(get_string('current_template', 'block_exaport'), 3, 'mt-4 mb-3');
-
-if (empty($course_template)) {
-    echo '<p>' . get_string('template_empty', 'block_exaport') . '</p>';
-    echo '<form method="post" action="' . $url->out() . '">';
-    echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-    echo '<input type="hidden" name="action" value="add_category">';
-    echo '<input type="hidden" name="pid" value="0">';
-    echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-4">';
-    echo '<input type="text" name="name" class="form-control exaport-template-name" placeholder="' .
-        get_string('category_name_required', 'block_exaport') . '" required> ';
-    echo '<button type="submit" class="btn btn-primary">' .
-        get_string('add_root_category', 'block_exaport') . '</button>';
-    echo '</div>';
-    echo '</form>';
-} else {
-    // Display tree.
-    echo '<div class="exaport-template-tree border rounded bg-light p-3 mb-4">';
-    block_exaport_render_template_tree($course_template, $url, $all_template_nodes);
-    
-    // Add new root category button (similar to views).
-    echo '<div class="mt-3">';
-    echo '<button type="button" class="btn btn-sm btn-outline-primary" data-action="add-category">' .
-        get_string('add_category', 'block_exaport') . '</button>';
-    echo '</div>';
-    echo '</div>';
-}
+echo category_template_editor::render($templates, $course_template, $url,
+    get_string('current_template', 'block_exaport'), true);
 
 // This option is copied with the course. Saving it never renames the current template.
 if (get_config('block_exaport', 'enable_copy_root_naming')) {
@@ -476,67 +401,6 @@ echo block_exaport_wrapperdivend();
 echo $OUTPUT->footer();
 
 /**
- * Render template tree recursively
- *
- * @param array $tree Tree structure
- * @param moodle_url $url Base URL
- * @param array $all_nodes All template nodes for move operation
- * @param int $level Nesting level
- */
-function block_exaport_render_template_tree($tree, $url, $all_nodes, $level = 0) {
-    // Indent each nested list once; multiplying by depth over-indents grandchildren.
-    echo html_writer::start_tag('ul', ['class' => 'list-unstyled mb-0' . ($level > 0 ? ' ms-4 mt-2' : '')]);
-    foreach ($tree as $node) {
-        echo '<li class="mb-2">';
-        echo '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">';
-        echo '<strong class="text-break">' . s($node['name']) . '</strong>';
-
-        // Actions.
-        echo '<div class="d-flex flex-wrap gap-1" role="group">';
-
-        // Add subcategory.
-        echo '<button type="button" class="btn btn-sm btn-outline-primary" ' .
-            'data-action="add-subcategory" data-pid="' . $node['id'] . '">' .
-            get_string('add_subcategory', 'block_exaport') . '</button>';
-
-        // Rename.
-        echo '<button type="button" class="btn btn-sm btn-outline-secondary" ' .
-            'data-action="rename-category" data-id="' . $node['id'] . '" data-name="' . s($node['name']) . '">' .
-            get_string('rename_category', 'block_exaport') . '</button>';
-
-        // Move.
-        echo '<button type="button" class="btn btn-sm btn-outline-info" ' .
-            'data-action="move-category" data-id="' . $node['id'] . '">' .
-            get_string('move_category', 'block_exaport') . '</button>';
-
-        // Remove.
-        $removeurl = new moodle_url($url, array('action' => 'remove_category', 'id' => $node['id'], 'sesskey' => sesskey()));
-        echo '<a href="' . $removeurl->out() . '" class="btn btn-sm btn-outline-danger" onclick="return confirm(' .
-            json_encode(get_string('remove_from_template_confirm', 'block_exaport')) . ');">' .
-            get_string('remove_from_template', 'block_exaport') . '</a>';
-
-        // Share to teachers toggle button.
-        $is_shared = isset($node['share_to_teachers']) && $node['share_to_teachers'];
-        $share_class = $is_shared ? 'btn-warning' : 'btn-outline-warning';
-        echo '<button type="button" class="btn btn-sm ' . $share_class . '" ' .
-            'data-action="toggle-share" data-id="' . $node['id'] . '" data-shared="' . ($is_shared ? '1' : '0') . '" ' .
-            'title="' . s(get_string('share_to_teachers_help', 'block_exaport')) . '">' .
-            get_string('share_to_teachers', 'block_exaport') . '</button>';
-
-        echo '</div>';
-
-        echo '</div>';
-
-        // Render children.
-        if (!empty($node['children'])) {
-            block_exaport_render_template_tree($node['children'], $url, $all_nodes, $level + 1);
-        }
-        echo '</li>';
-    }
-    echo '</ul>';
-}
-
-/**
  * Render view template list
  *
  * @param array $views View list
@@ -598,11 +462,3 @@ function block_exaport_render_view_template_list($views, $url) {
         get_string('add_view', 'block_exaport') . '</button>';
     echo '</div>';
 }
-?>
-
-<style>
-.exaport-distribution .exaport-template-name {
-    width: 24rem;
-    max-width: 100%;
-}
-</style>

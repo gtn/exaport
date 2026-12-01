@@ -43,7 +43,8 @@ class category_template {
             return array();
         }
 
-        return $templates;
+        return array_filter(is_array($templates) ? $templates : [], static fn($template) =>
+            is_string($template['name'] ?? null) && is_string($template['tree']['name'] ?? null));
     }
 
     /**

@@ -39,6 +39,12 @@ $ADMIN->add('blocksettings', new admin_externalpage(
     true
 ));
 
+$sitecategoryurl = new moodle_url('/blocks/exaport/site_category_distribution.php');
+$sitecategorytitle = get_string('site_category_distribution', 'block_exaport');
+$ADMIN->add('blocksettings', new admin_externalpage(
+    'block_exaport_site_category_distribution', $sitecategorytitle, $sitecategoryurl, 'moodle/site:config'
+));
+
 if ($ADMIN->fulltree) {
     global $DB;
 
@@ -324,6 +330,14 @@ if ($ADMIN->fulltree) {
         get_string('settings_starter_view_templates_description', 'block_exaport'),
         $default_view_templates,
         PARAM_TEXT, 60, 10));
+
+    $settings->add(new admin_setting_description(
+        'block_exaport/site_category_distribution_action',
+        get_string('site_category_distribution_settings', 'block_exaport'),
+        html_writer::link($sitecategoryurl, get_string('site_category_distribution_open', 'block_exaport'),
+            ['class' => 'btn btn-secondary']) .
+            html_writer::div(get_string('site_category_distribution_intro', 'block_exaport'), 'mt-2 mb-3')
+    ));
 
     // Fresh installations have no migration history. Do not advertise the audit there.
     // Settings can also be loaded before the upgrade creates the report table.

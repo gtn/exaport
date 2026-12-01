@@ -1626,18 +1626,14 @@ namespace {
      *                   always starts out false here, it is filled in by the caller.
      */
     function exaport_get_shareable_courses_list(): array {
-        global $COURSE, $DB;
+        global $COURSE;
 
         $mycourses = enrol_get_my_courses(null, 'fullname ASC');
         if ($mycourses && get_config('block_exaport', 'sharing_courses_with_block_only')) {
             // Only blocks placed directly in a course count, including hidden blocks. Dashboard
             // or inherited blocks must not make every course qualify. Intersect with enrolments
             // so a block's presence never grants access to another course's participant list.
-            $courseids = $DB->get_fieldset_sql("SELECT DISTINCT ctx.instanceid
-                  FROM {context} ctx
-                  JOIN {block_instances} bi ON bi.parentcontextid = ctx.id
-                 WHERE ctx.contextlevel = :contextlevel AND bi.blockname = :blockname",
-                ['contextlevel' => CONTEXT_COURSE, 'blockname' => 'exaport']);
+            $courseids = block_exaport_get_course_ids_with_block();
             $mycourses = array_intersect_key($mycourses, array_flip($courseids));
         }
 

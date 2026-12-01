@@ -1283,7 +1283,7 @@ function block_exaport_print_category_select($categoriesbyparent, $currentcatego
         if ($level) {
             echo str_repeat('&nbsp;', 4 * $level) . ' &rarr;&nbsp; ';
         }
-        echo $category->name;
+        echo s($category->name);
         if ($category->item_cnt) {
             echo ' (' . $category->item_cnt . ' ' . block_exaport_get_string($category->item_cnt == 1 ? 'item' : 'items') . ')';
         }

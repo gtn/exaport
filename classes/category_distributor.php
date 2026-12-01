@@ -45,7 +45,7 @@ class category_distributor {
             'pid' => $pid,
             // ignore the courseid... when updating anything in a category (e.g. sharing) a courseid of the current is added... but we dont want the same named category multiple times
             // 'courseid' => 0,
-        ));
+        ), 'id', IGNORE_MULTIPLE);
 
         return $existing ? $existing->id : false;
     }
@@ -56,7 +56,7 @@ class category_distributor {
      * @param int $userid User ID
      * @param string $name Category name
      * @param int $pid Parent category ID
-     * @param int $courseid Course ID (for teacher sharing)
+     * @param int $courseid Course ID to store on the Category and use for teacher sharing
      * @param bool $share_to_teachers Whether to share to course teachers if newly created
      * @return array ['created' => bool, 'categoryid' => int]
      */
@@ -125,7 +125,7 @@ class category_distributor {
      * @param int $userid User ID
      * @param array $tree Template tree structure
      * @param int $parent_catid Parent category ID in user's categories
-     * @param int $courseid Course ID (for teacher sharing)
+     * @param int $courseid Course ID to store on new Categories and use for teacher sharing
      * @return array Statistics ['created' => int, 'skipped' => int]
      */
     public static function distribute_to_user($userid, $tree, $parent_catid = 0, $courseid = 0) {
@@ -177,6 +177,121 @@ class category_distributor {
         }
 
         return $total_stats;
+    }
+
+    /**
+     * Preview a Category tree distribution to distinct students across Exaport courses.
+     *
+     * @param array $tree Template tree with unique root names.
+     * @return array Counts of courses, students, and root branches to create or skip.
+     */
+    public static function preview_site_category(array $tree): array {
+        global $DB;
+
+        site_category_template::validate_tree_names($tree);
+        $courseids = block_exaport_get_course_ids_with_block();
+        $studentids = self::get_site_student_ids($courseids);
+        $studentbatches = array_chunk($studentids, 1000);
+        $rootnames = array_column($tree, 'name');
+        $skipped = 0;
+        foreach (array_chunk($rootnames, 1000) as $names) {
+            [$namesql, $nameparams] = $DB->get_in_or_equal($names);
+            foreach ($studentbatches as $ids) {
+                [$usersql, $userparams] = $DB->get_in_or_equal($ids);
+                $skipped += $DB->count_records_sql("SELECT COUNT(*)
+                    FROM (SELECT userid, name
+                            FROM {block_exaportcate}
+                           WHERE pid = 0 AND userid $usersql AND name $namesql
+                        GROUP BY userid, name) existingroots", array_merge($userparams, $nameparams));
+            }
+        }
+
+        return [
+            'courses' => count($courseids),
+            'students' => count($studentids),
+            'tocreate' => count($studentids) * count($rootnames) - $skipped,
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * Distribute private Category trees to current eligible students.
+     *
+     * @param array $tree Template tree with unique root names.
+     * @return array|null Counts of created, skipped and failed root branches, or null if another run holds the lock.
+     */
+    public static function distribute_site_category(array $tree): ?array {
+        global $DB;
+
+        site_category_template::validate_tree_names($tree);
+        $lock = \core\lock\lock_config::get_lock_factory('block_exaport')->get_lock('sitecategorydistribution', 0);
+        if (!$lock) {
+            return null;
+        }
+
+        try {
+            $stats = ['created' => 0, 'skipped' => 0, 'failed' => 0];
+            $studentids = self::get_site_student_ids(block_exaport_get_course_ids_with_block());
+            foreach ($studentids as $studentid) {
+                foreach ($tree as $node) {
+                    try {
+                        $created = self::distribute_site_root($studentid, $node);
+                        $stats[$created ? 'created' : 'skipped']++;
+                    } catch (\dml_exception $exception) {
+                        // Moodle cannot continue inside an outer transaction after a nested rollback.
+                        if ($DB->is_transaction_started()) {
+                            throw $exception;
+                        }
+                        $stats['failed']++;
+                        debugging($exception->getMessage(), DEBUG_DEVELOPER);
+                    }
+                }
+            }
+            return $stats;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Create one complete root tree, leaving a matching existing root alone.
+     *
+     * @param int $userid Student ID.
+     * @param array $node Root Category template entry.
+     * @return bool Whether a new root branch was created.
+     */
+    private static function distribute_site_root(int $userid, array $node): bool {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $root = self::create_category_if_not_exists($userid, $node['name'], 0);
+            if ($root['created'] && !empty($node['children'])) {
+                // The default course ID is 0, so no Categories are shared with course teachers.
+                self::distribute_to_user($userid, $node['children'], $root['categoryid']);
+            }
+        } catch (\Throwable $exception) {
+            $transaction->rollback($exception);
+        }
+        $transaction->allow_commit();
+
+        return $root['created'];
+    }
+
+    /**
+     * Get distinct active students from the eligible courses.
+     *
+     * @param int[] $courseids Courses with a direct Exaport block.
+     * @return int[] Student IDs.
+     */
+    private static function get_site_student_ids(array $courseids): array {
+        $studentids = [];
+        foreach ($courseids as $courseid) {
+            foreach (block_exaport_get_course_students_by_courseid($courseid, true) as $studentid) {
+                $studentids[$studentid] = true;
+            }
+        }
+        return array_keys($studentids);
     }
 
     /**

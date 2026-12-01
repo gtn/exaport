@@ -3573,6 +3573,70 @@ return [
         'Konfiguriere Starter-Vorlagen für kursverwaltete Kategorie- und Sammelmappenverteilung',
         'Configure starter templates for course-managed category and collection distribution',
     ],
+    'site_category_distribution' => [
+        'Kategorien für Kursteilnehmende erstellen',
+        'Create Categories for students',
+    ],
+    'site_category_distribution_settings' => [
+        'Kursübergreifende Kategorienverteilung',
+        'Site-wide Category distribution',
+    ],
+    'site_category_distribution_open' => [
+        'Einrichtung öffnen',
+        'Open Category setup',
+    ],
+    'site_category_distribution_intro' => [
+        'Verteilt eine private Kategorienstruktur an das Portfolio aller Personen, die aktiv als Teilnehmer/in in mindestens einem Kurs mit einem direkt hinzugefügten Exaport-Block eingeschrieben sind.',
+        'Distribute a private Category structure to each eligible student’s portfolio. Students qualify if they are actively enrolled with the Moodle Student role in at least one course with a directly added Exaport block.',
+    ],
+    'site_category_distribution_preview' => [
+        '{$a->students} berechtigte Teilnehmende in {$a->courses} Kursen. Laut Vorschau werden {$a->tocreate} Kategorien der obersten Ebene erstellt und {$a->skipped} übersprungen. Hat eine teilnehmende Person bereits eine Kategorie der obersten Ebene mit demselben Namen, überspringt Moodle den gesamten Zweig samt Unterkategorien. Moodle prüft die Einschreibungen bei der Ausführung erneut. Die Zahlen können sich daher ändern.',
+        '{$a->students} eligible students across {$a->courses} courses. The preview estimates {$a->tocreate} top-level Categories to create and {$a->skipped} to skip. If a student already has a top-level Category with the same name, Moodle skips the entire branch, including its subcategories. Moodle rechecks student eligibility when the task runs, so these counts can change.',
+    ],
+    'site_category_distribution_preview_button' => [
+        'Vorschau der Verteilung',
+        'Preview distribution',
+    ],
+    'site_category_distribution_confirm' => [
+        'Kategorien erstellen',
+        'Create Categories',
+    ],
+    'site_category_distribution_preview_again' => [
+        'Rufen Sie die Vorschau erneut auf, bevor Sie Kategorien erstellen.',
+        'Preview the distribution again before creating Categories.',
+    ],
+    'site_category_distribution_queued' => [
+        'Die Kategorienverteilung wurde in die Warteschlange gestellt. Das Ergebnis erscheint unter {$a}, nachdem Moodle die Aufgabe ausgeführt hat.',
+        'Category distribution queued. The results will appear in {$a} after Moodle runs the task.',
+    ],
+    'site_category_distribution_queue_failed' => [
+        'Die Kategorienverteilung konnte nicht in die Warteschlange gestellt werden.',
+        'The Category distribution could not be queued.',
+    ],
+    'site_category_distribution_result' => [
+        '{$a->created} Kategorienbäume erstellt, {$a->skipped} übersprungen, {$a->failed} fehlgeschlagen.',
+        '{$a->created} Category trees created, {$a->skipped} skipped, {$a->failed} failed.',
+    ],
+    'site_category_distribution_current_template' => [
+        'Aktuelle kursübergreifende Vorlage',
+        'Current site-wide template',
+    ],
+    'site_category_template_starter_missing' => [
+        'Die Starter-Vorlage ist nicht verfügbar.',
+        'The starter template is unavailable.',
+    ],
+    'site_category_template_invalid_move' => [
+        'Wählen Sie eine übergeordnete Kategorie außerhalb dieser Kategorie und ihrer Unterkategorien.',
+        'Choose a parent outside this Category and its subcategories.',
+    ],
+    'site_category_template_duplicate_name' => [
+        'Auf dieser Ebene gibt es bereits eine gleichnamige Kategorie.',
+        'A Category with this name already exists at this level.',
+    ],
+    'site_category_template_conflicting_names' => [
+        'Die Vorlage enthält gleichnamige Kategorien auf derselben Ebene. Benennen Sie eine davon um oder entfernen Sie sie vor der Verteilung.',
+        'The template contains Categories with matching names at the same level. Rename or remove one before distributing.',
+    ],
     'settings_starter_templates' => [
         'Starter-Vorlagen',
         'Starter Templates',
@@ -3605,13 +3669,17 @@ return [
         'Starter-Vorlage auswählen',
         'Select Starter Template',
     ],
+    'no_starter_templates' => [
+        'Es sind keine Starter-Vorlagen verfügbar.',
+        'No starter templates are available.',
+    ],
     'starter_template_load' => [
         'Vorlage laden',
         'Load Template',
     ],
     'starter_template_load_confirm' => [
-        'Das Laden dieser Vorlage ersetzt die aktuelle Kursvorlage. Dies wirkt sich erst auf Teilnehmer/innen aus, wenn Sie verteilen. Fortfahren?',
-        'Loading this template will replace the current course template. This does not affect student categories until you distribute. Continue?',
+        'Das Laden dieser Vorlage ersetzt die aktuelle Vorlage. Dies wirkt sich erst auf Teilnehmer/innen aus, wenn Sie verteilen. Fortfahren?',
+        'Loading this template will replace the current template. This does not affect student categories until you distribute. Continue?',
     ],
     'starter_template_loaded' => [
         'Starter-Vorlage erfolgreich geladen',

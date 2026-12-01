@@ -271,6 +271,8 @@ class provider implements
         if ($context->contextlevel == CONTEXT_USER) {
             $userlist->add_from_sql('ownerid', 'SELECT ownerid FROM {block_exaportmigissue} WHERE ownerid = ?',
                 [$context->instanceid]);
+            $userlist->add_from_sql('userid', 'SELECT DISTINCT userid FROM {block_exaportcate}
+                WHERE userid = ? AND courseid = 0', [$context->instanceid]);
             return;
         }
         if (!($context instanceof \core\context\course)) {
@@ -827,7 +829,7 @@ class provider implements
     public static function delete_data_for_all_users_in_context(context $context) {
         global $DB;
         if ($context->contextlevel == CONTEXT_USER) {
-            $DB->delete_records('block_exaportmigissue', ['ownerid' => $context->instanceid]);
+            self::delete_user_context_data($context);
             return;
         }
         if (!($context instanceof \core\context\course)) {
@@ -872,6 +874,32 @@ class provider implements
         return true;
     }
 
+    /**
+     * Delete migration reports and Categories that belong to this user context.
+     *
+     * @param context_user $context The owner's user context.
+     */
+    private static function delete_user_context_data(context_user $context): void {
+        global $DB;
+
+        $userid = $context->instanceid;
+        $transaction = $DB->start_delegated_transaction();
+        $DB->delete_records('block_exaportmigissue', ['ownerid' => $userid]);
+        $categories = $DB->get_records('block_exaportcate', ['userid' => $userid, 'courseid' => 0], '', 'id');
+        foreach ($categories as $category) {
+            self::delete_category_data($category->id);
+            $DB->delete_records('block_exaportitemcate', ['cateid' => $category->id]);
+            $DB->delete_records('block_exaportviewcate', ['cateid' => $category->id]);
+            get_file_storage()->delete_area_files($context->id, 'block_exaport', 'category_icon', $category->id);
+            // Keep course Categories reachable when their parent is erased.
+            $DB->set_field_select('block_exaportcate', 'pid', 0,
+                'pid = :parentid AND userid = :userid AND courseid <> 0',
+                ['parentid' => $category->id, 'userid' => $userid]);
+            $DB->delete_records('block_exaportcate', ['id' => $category->id, 'userid' => $userid]);
+        }
+        $transaction->allow_commit();
+    }
+
     public static function delete_atifact_data($artifact_id) {
         global $DB;
         $artifact = $DB->get_record('block_exaportitem', ['id' => $artifact_id]);
@@ -898,7 +926,7 @@ class provider implements
         $userid = $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $approvedcontext) {
             if ($approvedcontext->contextlevel == CONTEXT_USER && $approvedcontext->instanceid == $userid) {
-                $DB->delete_records('block_exaportmigissue', ['ownerid' => $userid]);
+                self::delete_user_context_data($approvedcontext);
             }
         }
 
@@ -967,7 +995,7 @@ class provider implements
         global $DB;
         $context = $userlist->get_context();
         if ($context->contextlevel == CONTEXT_USER && in_array($context->instanceid, $userlist->get_userids())) {
-            $DB->delete_records('block_exaportmigissue', ['ownerid' => $context->instanceid]);
+            self::delete_user_context_data($context);
             return;
         }
         if (!($context instanceof \core\context\course) || !$userlist->get_userids()) {

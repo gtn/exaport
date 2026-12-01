@@ -696,6 +696,25 @@ function block_exaport_print_file(stored_file $file) {
     }
 }
 
+/**
+ * Get IDs of courses with an Exaport block placed directly in the course context.
+ *
+ * Direct placements in real courses count regardless of block visibility.
+ *
+ * @return int[] Course IDs.
+ */
+function block_exaport_get_course_ids_with_block(): array {
+    global $DB;
+
+    $courseids = $DB->get_fieldset_sql("SELECT DISTINCT ctx.instanceid
+          FROM {context} ctx
+          JOIN {block_instances} bi ON bi.parentcontextid = ctx.id
+         WHERE ctx.contextlevel = :contextlevel AND bi.blockname = :blockname AND ctx.instanceid <> :siteid",
+        ['contextlevel' => CONTEXT_COURSE, 'blockname' => 'exaport', 'siteid' => SITEID]);
+
+    return array_map('intval', $courseids);
+}
+
 function block_exaport_course_has_desp() {
     global $COURSE, $DB;
 
@@ -2050,12 +2069,13 @@ function block_exaport_get_course_teachers_by_courseid($courseid, $exceptmyself 
 }
 
 /**
- * Get all students in a course by role shortname
+ * Get students with the student role assigned directly in a course.
  *
- * @param int $courseid Course ID
- * @return array Array of user IDs
+ * @param int $courseid Course ID.
+ * @param bool $onlyactive Require an active account and active course enrolment.
+ * @return int[] User IDs.
  */
-function block_exaport_get_course_students_by_courseid($courseid) {
+function block_exaport_get_course_students_by_courseid($courseid, bool $onlyactive = false) {
     global $DB;
 
     $context = context_course::instance($courseid);
@@ -2067,13 +2087,17 @@ function block_exaport_get_course_students_by_courseid($courseid) {
         return [];
     }
 
-    $query = "SELECT u.id as userid, u.id AS tmp
-    FROM {user} u
-    JOIN {role_assignments} ra ON ra.userid = u.id
-    WHERE ra.contextid = :contextid AND ra.roleid = :roleid AND u.deleted = 0";
-    $students = $DB->get_records_sql($query, ['contextid' => $context->id, 'roleid' => $studentrole->id]);
-
-    return array_keys($students);
+    $query = "SELECT DISTINCT u.id
+                FROM {user} u
+                JOIN {role_assignments} ra ON ra.userid = u.id
+               WHERE ra.contextid = :contextid AND ra.roleid = :roleid AND u.deleted = 0";
+    $params = ['contextid' => $context->id, 'roleid' => $studentrole->id];
+    if ($onlyactive) {
+        [$enrolledsql, $enrolledparams] = get_enrolled_sql($context, '', 0, true);
+        $query .= " AND u.suspended = 0 AND u.id IN ($enrolledsql)";
+        $params += $enrolledparams;
+    }
+    return array_map('intval', $DB->get_fieldset_sql($query, $params));
 }
 
 /**

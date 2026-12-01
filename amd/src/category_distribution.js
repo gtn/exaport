@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], function($, ModalSaveCancel, ModalEvents, Str) {
+define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, ModalSaveCancel, ModalEvents) {
 
     var config = {};
 
@@ -108,14 +108,15 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
             title: config.strings.renameCategory || 'Rename Category',
             body: '<div class="form-group">' +
                   '<label for="category-name-input">' + config.strings.categoryNameRequired + '</label>' +
-                  '<input type="text" class="form-control" id="category-name-input" value="' +
-                  $('<div>').text(oldname).html() + '" autofocus>' +
+                  '<input type="text" class="form-control" id="category-name-input" autofocus>' +
                   '</div>'
         }).then(function(modal) {
             modal.setSaveButtonText(config.strings.save || 'Save');
+            var input = modal.getRoot().find('#category-name-input');
+            input.val(oldname);
 
             modal.getRoot().on(ModalEvents.save, function() {
-                var name = modal.getRoot().find('#category-name-input').val();
+                var name = input.val();
                 if (name && name !== oldname) {
                     submitForm('rename_category', {
                         'id': id,
@@ -128,9 +129,8 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
 
             // Focus and select input after modal is shown
             modal.getRoot().on(ModalEvents.shown, function() {
-                var input = modal.getRoot().find('#category-name-input')[0];
-                input.focus();
-                input.select();
+                input[0].focus();
+                input[0].select();
             });
 
             return modal;
@@ -138,34 +138,45 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
     };
 
     /**
-     * Move a category to a new parent
-     * @param {int} id Category ID
+     * Add the rendered Category paths, skipping the Category being moved and its descendants.
+     * @param {HTMLSelectElement} select Parent picker.
+     * @param {HTMLElement} parent Container of the current list.
+     * @param {HTMLElement} movingItem List item being moved.
+     * @param {string} parentPath Full path of the parent Category.
      */
-    var moveCategory = function(id) {
-        // Build options for select
-        var options = '<option value="0">' + config.strings.moveToRoot + '</option>';
-        if (config.nodes) {
-            config.nodes.forEach(function(node) {
-                if (node.id !== id) { // Can't move to itself
-                    options += '<option value="' + node.id + '">' + $('<div>').text(node.name).html() + '</option>';
-                }
-            });
+    var addMoveOptions = function(select, parent, movingItem, parentPath = '') {
+        for (const item of parent.querySelectorAll(':scope > ul > li')) {
+            if (item === movingItem) {
+                continue;
+            }
+            const category = item.querySelector(':scope > div [data-action="rename-category"]').dataset;
+            const path = parentPath ? parentPath + ' / ' + category.name : category.name;
+            select.add(new Option(path, category.id));
+            addMoveOptions(select, item, movingItem, path);
         }
+    };
 
+    /**
+     * Move a category to a new parent
+     * @param {HTMLButtonElement} button Move button in the current tree.
+     */
+    var moveCategory = function(button) {
         ModalSaveCancel.create({
             title: config.strings.moveCategory || 'Move Category',
             body: '<div class="form-group">' +
                   '<label for="parent-select">' + config.strings.selectParent + '</label>' +
-                  '<select class="form-control" id="parent-select">' + options + '</select>' +
+                  '<select class="form-control" id="parent-select"></select>' +
                   '</div>'
         }).then(function(modal) {
             modal.setSaveButtonText(config.strings.save || 'Save');
+            const select = modal.getRoot().find('#parent-select')[0];
+            select.add(new Option(config.strings.moveToRoot, '0'));
+            addMoveOptions(select, button.closest('.exaport-template-tree'), button.closest('li'));
 
             modal.getRoot().on(ModalEvents.save, function() {
-                var newpid = modal.getRoot().find('#parent-select').val();
                 submitForm('move_category', {
-                    'id': id,
-                    'newpid': newpid || '0'
+                    'id': button.dataset.id,
+                    'newpid': select.value
                 });
             });
 
@@ -279,7 +290,9 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
     var confirmDistributeCategories = function() {
         ModalSaveCancel.create({
             title: config.strings.confirmDistributeCategoriesTitle || 'Confirm Distribution',
-            body: config.strings.confirmDistributeCategoriesBody || 'Are you sure you want to distribute the category structure to all enrolled students? This will create categories for students who do not already have them.'
+            body: config.strings.confirmDistributeCategoriesBody ||
+                'Are you sure you want to distribute the category structure to all enrolled students? ' +
+                'This will create categories for students who do not already have them.'
         }).then(function(modal) {
             modal.setSaveButtonText(config.strings.distribute || 'Distribute');
 
@@ -297,7 +310,9 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
     var confirmDistributeViews = function() {
         ModalSaveCancel.create({
             title: config.strings.confirmDistributeViewsTitle || 'Confirm Distribution',
-            body: config.strings.confirmDistributeViewsBody || 'Are you sure you want to distribute the view templates to all enrolled students? This will create views for students who do not already have them.'
+            body: config.strings.confirmDistributeViewsBody ||
+                'Are you sure you want to distribute the view templates to all enrolled students? ' +
+                'This will create views for students who do not already have them.'
         }).then(function(modal) {
             modal.setSaveButtonText(config.strings.distribute || 'Distribute');
 
@@ -316,6 +331,12 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
     var init = function(cfg) {
         config = cfg;
 
+        $('.exaport-distribution').on('submit', 'form[data-exaport-confirm]', function(e) {
+            if (!window.confirm(this.dataset.exaportConfirm)) {
+                e.preventDefault();
+            }
+        });
+
         // Attach event handlers using data attributes
         $(document).on('click', '[data-action="add-category"]', function(e) {
             e.preventDefault();
@@ -332,14 +353,12 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/str'], fu
         $(document).on('click', '[data-action="rename-category"]', function(e) {
             e.preventDefault();
             var id = $(this).data('id');
-            var name = $(this).data('name');
-            renameCategory(id, name);
+            renameCategory(id, this.dataset.name);
         });
 
-        $(document).on('click', '[data-action="move-category"]', function(e) {
+        $('.exaport-distribution').on('click', '[data-action="move-category"]', function(e) {
             e.preventDefault();
-            var id = $(this).data('id');
-            moveCategory(id);
+            moveCategory(this);
         });
 
         $(document).on('click', '[data-action="toggle-share"]', function(e) {

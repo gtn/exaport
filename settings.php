@@ -259,6 +259,9 @@ if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configcheckbox('block_exaport/show_item_intro_in_editor',
         get_string('settings_show_item_intro_in_editor', 'block_exaport'),
         get_string('settings_show_item_intro_in_editor_description', 'block_exaport'), 1));
+    $settings->add(new admin_setting_configcheckbox('block_exaport/allow_page_creation_from_file',
+        get_string('settings_allow_page_creation_from_file', 'block_exaport'),
+        get_string('settings_allow_page_creation_from_file_description', 'block_exaport'), 0));
     $settings->add(new admin_setting_configcheckbox('block_exaport/hide_category_thumbnail',
         get_string('settings_hide_category_thumbnail', 'block_exaport'),
         get_string('settings_hide_category_thumbnail_description', 'block_exaport'), 1));

@@ -3451,6 +3451,22 @@ return [
         'Zeigt das Feld „Kurzbeschreibung“ beim Erstellen und Bearbeiten von Seiten an. Vorhandene Kurzbeschreibungen bleiben erhalten, wenn diese Einstellung deaktiviert ist.',
         'Show the Short description field when creating or editing Pages. Existing descriptions are kept when this setting is off.',
     ],
+    'settings_allow_page_creation_from_file' => [
+        'Seiten aus Dateien erstellen erlauben',
+        'Allow creating Pages from files',
+    ],
+    'settings_allow_page_creation_from_file_description' => [
+        'Zeigt im Menü „Erstellen“ die Option „Datei hochladen“ an. Nach dem Upload wird der Seiteneditor geöffnet.',
+        'Show Upload a file in the Create menu. After uploading a file, users can continue in the Page editor.',
+    ],
+    'upload_a_file' => [
+        'Datei hochladen',
+        'Upload a file',
+    ],
+    'upload_one_file_required' => [
+        'Wählen Sie genau eine Datei aus.',
+        'Choose exactly one file.',
+    ],
     'settings_hide_category_thumbnail' => [
         'Kategorie-Vorschaubilder ausblenden',
         'Hide category thumbnails',

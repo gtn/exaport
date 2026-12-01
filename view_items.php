@@ -1224,7 +1224,7 @@ function block_exaport_get_item_comp_icon($item) {
  * Prints the unified "Create" dropdown button (artefact + category + view).
  */
 function block_exaport_print_create_button($courseid, $categoryid, $type) {
-    global $CFG;
+    global $CFG, $PAGE;
     $cattype = '';
     if ($type == 'shared') {
         $cattype = '&cattype=shared';
@@ -1248,6 +1248,23 @@ function block_exaport_print_create_button($courseid, $categoryid, $type) {
     echo '<a class="dropdown-item" href="' . $createartefacturl . '">'
         . block_exaport_fontawesome_icon($itemiconprops['iconName'], $itemiconprops['iconStyle'], 1) . ' '
         . get_string("viewitem", "block_exaport") . '</a>';
+    if (get_config('block_exaport', 'allow_page_creation_from_file')) {
+        $uploadlabel = get_string('upload_a_file', 'block_exaport');
+        echo html_writer::tag('button', block_exaport_fontawesome_icon('upload', 'solid', 1) . ' ' . s($uploadlabel), [
+            'type' => 'button',
+            'class' => 'dropdown-item',
+            'data-action' => 'exaport-create-page-from-file',
+        ]);
+        $PAGE->requires->js_call_amd('block_exaport/create_page_from_file', 'init', [
+            [
+                'courseid' => (int)$courseid,
+                'categoryid' => (int)$categoryid,
+                'cattype' => $type === 'shared' ? 'shared' : '',
+            ],
+            $uploadlabel,
+            get_string('continue'),
+        ]);
+    }
     if ($type == 'mine') {
         echo '<a class="dropdown-item" href="' . $createcategoryurl . '">'
             . block_exaport_fontawesome_icon($categoryiconprops['iconName'], $categoryiconprops['iconStyle'], 1) . ' '

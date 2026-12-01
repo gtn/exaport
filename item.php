@@ -19,6 +19,7 @@ require_once(__DIR__ . '/inc.php');
 require_once(__DIR__ . '/lib/item_competence_helpers.php');
 
 use function block_exaport\common\print_error;
+use block_exaport\form\create_page_from_file;
 use block_exaport\item_category_helper;
 use block_exaport\local\item_editor;
 
@@ -247,6 +248,12 @@ $submitted = data_submitted();
 $submittedpending = $submitted && optional_param('pendingeditor', 0, PARAM_BOOL);
 $pendingeditor = ($allowedit || $submittedpending) && in_array($action, ['add', 'edit'], true);
 $editorstate = $pendingeditor ? item_editor::initial_state($existing ?: null) : null;
+$upload = null;
+if ($pendingeditor && $action === 'add' && !$id && !$submitted &&
+        ($draftid = optional_param('uploaddraftid', 0, PARAM_INT))) {
+    $upload = create_page_from_file::get_editor_data((int)$courseid, $draftid);
+    $editorstate['blocks'][] = $upload['block'];
+}
 if ($pendingeditor && $submittedpending) {
     foreach ($textfields as $field) {
         // Rebuild the submitted input names after an error, even if the saved HTML mode changed.
@@ -342,6 +349,9 @@ switch ($action) {
         $post->action = $action;
         $post->courseid = $courseid;
         $post->categoryids = $categoryid > 0 ? [$categoryid] : [];
+        if ($upload) {
+            $post->name = $upload['name'];
+        }
 
         $straction = get_string('new');
         break;

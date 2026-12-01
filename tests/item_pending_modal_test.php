@@ -9,6 +9,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/../lib.php');
 require_once(__DIR__ . '/../lib/item_competence_helpers.php');
 
+use block_exaport\form\create_page_from_file;
 use block_exaport\form\item_content;
 use block_exaport\form\item_competences;
 use block_exaport\local\item_content_edit;
@@ -128,6 +129,80 @@ final class item_pending_modal_test extends \advanced_testcase {
             'itemid' => $draftid, 'filepath' => '/', 'filename' => $name, 'userid' => $USER->id,
             'source' => serialize((object)['source' => $name]),
         ], $bytes);
+    }
+
+    public function test_create_page_from_file_prepares_a_draft_and_preserves_navigation(): void {
+        global $DB;
+        set_config('allow_page_creation_from_file', 1, 'block_exaport');
+        $course = $this->getDataGenerator()->create_course();
+        $args = ['courseid' => $course->id, 'categoryid' => 42, 'cattype' => 'shared'];
+        $opened = $this->request(create_page_from_file::class, $args, false);
+        $draftid = (int)$this->value($opened['html'], 'file');
+        $this->assertGreaterThan(0, $draftid);
+        $this->upload($draftid, 'Evidence.v2.pdf');
+
+        $submitted = $this->request(create_page_from_file::class, $args + ['file' => $draftid]);
+        $this->assertTrue($submitted['submitted']);
+        $url = new \moodle_url($submitted['result']['url']);
+        $this->assertStringEndsWith('/blocks/exaport/item.php', $url->get_path());
+        $this->assertEquals($args + ['action' => 'add', 'type' => 'mixed', 'uploaddraftid' => $draftid], $url->params());
+
+        $personal = $this->request(create_page_from_file::class, ['cattype' => '', 'file' => $draftid] + $args);
+        $this->assertTrue($personal['submitted']);
+        $personalurl = new \moodle_url($personal['result']['url']);
+        $this->assertArrayNotHasKey('cattype', $personalurl->params());
+
+        $editor = create_page_from_file::get_editor_data((int)$course->id, $draftid);
+        $this->assertSame('Evidence.v2', $editor['name']);
+        $this->assertSame('file', $editor['block']['type']);
+        $this->assertSame('Evidence.v2.pdf', $editor['block']['title']);
+        $this->assertSame($draftid, $editor['block']['files_filemanager']);
+        $this->assertFalse($DB->record_exists('block_exaportitem', []));
+        $this->assertFalse($DB->record_exists('block_exaportitemblock', []));
+    }
+
+    public function test_create_page_from_file_enforces_one_file_and_draft_ownership(): void {
+        set_config('allow_page_creation_from_file', 1, 'block_exaport');
+        $draftid = file_get_unused_draft_itemid();
+        $this->upload($draftid);
+        $this->upload($draftid, 'another.txt');
+        $args = ['courseid' => SITEID, 'file' => $draftid];
+        $multiple = $this->request(create_page_from_file::class, $args);
+        $this->assertFalse($multiple['submitted']);
+        $this->assertStringContainsString(get_string('upload_one_file_required', 'block_exaport'), $multiple['html']);
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('upload_one_file_required', 'block_exaport'));
+        create_page_from_file::get_editor_data(SITEID, $draftid);
+    }
+
+    public function test_create_page_from_file_checks_upload_size_and_quota(): void {
+        set_config('allow_page_creation_from_file', 1, 'block_exaport');
+        $this->setUser($this->getDataGenerator()->create_user());
+        $draftid = file_get_unused_draft_itemid();
+        $this->upload($draftid);
+        $args = ['courseid' => SITEID, 'file' => $draftid];
+
+        set_config('block_exaport_max_uploadfile_size', 4);
+        $oversized = $this->request(create_page_from_file::class, $args);
+        $this->assertFalse($oversized['submitted']);
+        $this->assertStringContainsString(get_string('maxbytesfile', 'error', (object)[
+            'file' => 'evidence.txt', 'size' => display_size(4),
+        ]), $oversized['html']);
+
+        set_config('block_exaport_max_uploadfile_size', 1048576);
+        set_config('block_exaport_userquota', 4);
+        $overquota = $this->request(create_page_from_file::class, $args);
+        $this->assertFalse($overquota['submitted']);
+        $this->assertStringContainsString(get_string('userquotalimit', 'error'), $overquota['html']);
+    }
+
+    public function test_create_page_from_file_requires_the_admin_setting(): void {
+        set_config('allow_page_creation_from_file', 0, 'block_exaport');
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('nopermissions', 'error', get_string('upload_a_file', 'block_exaport')));
+        $this->request(create_page_from_file::class, ['courseid' => SITEID], false);
     }
 
     public function test_file_can_be_added_reopened_and_applied_before_the_item_exists(): void {

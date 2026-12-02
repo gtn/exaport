@@ -20,7 +20,7 @@ final class user_tours {
     /** Increase only the revision of a guide that should be replaced and shown again. */
     private const TOURS = [
         'item-content' => ['file' => 'item_content.json', 'version' => 1],
-        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 1],
+        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 3],
     ];
 
     /** Keep obsolete identities recognisable so upgrades and uninstall remove their native completion data. */

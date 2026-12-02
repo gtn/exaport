@@ -13,13 +13,22 @@ export const init = (args, title, continueLabel) => {
         return;
     }
 
+    const createButton = trigger.closest('.dropdown-menu')?.previousElementSibling;
+    createButton?.addEventListener('hide.bs.dropdown', event => {
+        // Keep the menu open when Tab moves focus to the tour controls.
+        if (!event.clickEvent && trigger.dataset.flexitour === 'highlight' &&
+                document.activeElement?.closest('[data-flexitour="container"]')) {
+            event.preventDefault();
+        }
+    });
+
     trigger.addEventListener('click', () => {
         const modalForm = new ModalForm({
             formClass: 'block_exaport\\form\\create_page_from_file',
             args,
             modalConfig: {title},
             saveButtonText: continueLabel,
-            returnFocus: trigger.closest('.dropdown-menu')?.previousElementSibling ?? trigger,
+            returnFocus: createButton ?? trigger,
         });
         modalForm.addEventListener(modalForm.events.FORM_SUBMITTED, event => {
             window.location.assign(event.detail.url);

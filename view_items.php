@@ -1236,8 +1236,10 @@ function block_exaport_print_create_button($courseid, $categoryid, $type) {
         $createviewurl .= '&categoryid=' . $categoryid;
     }
 
+    $allowupload = get_config('block_exaport', 'allow_page_creation_from_file');
     echo '<div style="position: relative; display: inline-block;">';
-    echo '<button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-expanded="false">';
+    echo '<button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown"'
+        . ' aria-expanded="false"' . ($allowupload ? ' id="exaport-create-with-upload"' : '') . '>';
     echo block_exaport_fontawesome_icon('plus', 'solid', 1) . ' ' . get_string('create');
     echo '</button>';
     // Use the same icon symbols as the corresponding entries in the details/table view.
@@ -1248,7 +1250,7 @@ function block_exaport_print_create_button($courseid, $categoryid, $type) {
     echo '<a class="dropdown-item" href="' . $createartefacturl . '">'
         . block_exaport_fontawesome_icon($itemiconprops['iconName'], $itemiconprops['iconStyle'], 1) . ' '
         . get_string("viewitem", "block_exaport") . '</a>';
-    if (get_config('block_exaport', 'allow_page_creation_from_file')) {
+    if ($allowupload) {
         $uploadlabel = get_string('upload_a_file', 'block_exaport');
         echo html_writer::tag('button', block_exaport_fontawesome_icon('upload', 'solid', 1) . ' ' . s($uploadlabel), [
             'type' => 'button',

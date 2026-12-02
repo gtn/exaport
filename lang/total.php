@@ -1563,16 +1563,24 @@ return [
         'Tick this box to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.',
     ],
     'sharedcategoryitemstour_name' => [
-        'Exaport: Einträge von anderen Personen',
-        'Exaport: Items added by others',
+        'Exaport: Mein Portfolio',
+        'Exaport: My Portfolio',
     ],
     'sharedcategoryitemstour_description' => [
-        'Erklärt, wie Sie Einträge anzeigen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben.',
-        'Explains how to show items that other people added to your shared categories.',
+        'Erklärt, wie Sie Einträge von anderen Personen anzeigen und, falls verfügbar, eine Seite aus einer Datei erstellen.',
+        'Explains how to show items added by others and how to create a Page from a file when the shortcut is available.',
     ],
     'sharedcategoryitemstour_title' => [
         'Einträge von anderen Personen',
         'Items added by others',
+    ],
+    'portfolio_upload_tour_open_menu' => [
+        'Klicken Sie auf <strong>+ Erstellen</strong>, um die Upload-Option zu sehen.',
+        'Click <strong>+ Create</strong> to see the file upload shortcut.',
+    ],
+    'portfolio_upload_tour_content' => [
+        'Wählen Sie in diesem Menü <strong>Datei hochladen</strong>. Nach dem Hochladen öffnet sich der Seiteneditor mit der Datei und einem vorausgefüllten Titel. Sie können den Titel vor dem Speichern ändern.',
+        'Choose <strong>Upload a file</strong> in this menu. After you upload, the Page editor opens with the file attached and the title filled in. You can edit the title before saving.',
     ],
     'layout_mode_folder' => [
         'Hierarchisch',

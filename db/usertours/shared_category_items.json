@@ -15,6 +15,24 @@
       "targetvalue": "#exaport #exaport-show-otherusers-checkbox",
       "sortorder": 0,
       "configdata": "{}"
+    },
+    {
+      "title": "create,moodle",
+      "content": "portfolio_upload_tour_open_menu,block_exaport",
+      "contentformat": 1,
+      "targettype": 0,
+      "targetvalue": "#exaport #exaport-create-with-upload",
+      "sortorder": 1,
+      "configdata": "{\"reflex\":true}"
+    },
+    {
+      "title": "upload_a_file,block_exaport",
+      "content": "portfolio_upload_tour_content,block_exaport",
+      "contentformat": 1,
+      "targettype": 0,
+      "targetvalue": "#exaport [data-action=\"exaport-create-page-from-file\"]",
+      "sortorder": 2,
+      "configdata": "{\"reflex\":true}"
     }
   ]
 }

@@ -264,14 +264,10 @@ namespace {
                 $tempjoin .= " LEFT JOIN {block_exaportviewgroupshar} vgshar ON v.id = vgshar.viewid";
             }
 
-            // Category-based grant: build the set of view ids reachable via shared categories.
-            // NOTE: This runs on every internal view access (not only category-granted ones) because it sits
-            // on the hot path for all id/-based view lookups. Cost scales with the number of categories shared
-            // to the user: one subtree query (block_exaport_get_owned_category_tree_ids) per shared category,
-            // followed by a final IN (...) clause. This is deliberately eager for simplicity; if it becomes a
-            // bottleneck it could be made lazy (only evaluated when the primary WHERE fails) or cached in a
-            // static variable for the duration of the request.
-            $categoryviewids = \block_exaport\view_helper::get_category_shared_view_ids($myuserid);
+            // The owner already satisfies the access query below. Check category grants for other viewers.
+            $categoryviewids = $userid === (int)$myuserid
+                ? []
+                : \block_exaport\view_helper::get_category_shared_view_ids($myuserid);
             $categoryclause = '';
             $categoryparams = [];
             if (!empty($categoryviewids)) {

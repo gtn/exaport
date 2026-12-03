@@ -3495,6 +3495,18 @@ return [
         'Export-Einstellungen',
         'Export settings',
     ],
+    'settings_allow_portfolio_pdf_export' => [
+        'Portfolio-PDF-Export erlauben',
+        'Allow exporting portfolio PDFs',
+    ],
+    'settings_allow_portfolio_pdf_export_description' => [
+        'Zeigt die Aktion zum PDF-Export in „Mein Portfolio“ und in geteilten Kategorien an.',
+        'Show the Export PDFs action in My Portfolio and shared Categories.',
+    ],
+    'export_portfolio_pdfs' => [
+        'PDFs exportieren',
+        'Export PDFs',
+    ],
     'settings_exaport_mysource' => [
         'Source ID',
         'Source ID',

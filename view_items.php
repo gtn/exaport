@@ -814,10 +814,14 @@ if ($type === 'extern_category') {
     echo '<h2>' . format_string($currentcategory->name) . '</h2>';
 }
 
-if ($allowlayoutchanges || $type === 'mine') {
+$showpdfexport = !$wstoken && in_array($type, ['mine', 'shared'], true)
+    && get_config('block_exaport', 'allow_portfolio_pdf_export')
+    && has_capability('block/exaport:export', $context);
+if ($allowlayoutchanges || $type === 'mine' || $showpdfexport) {
     $toolbaralignment = $allowlayoutchanges ? 'justify-content-between' : 'justify-content-end';
     $displayclass = $ownportfolio ? 'exaport-portfolio-display my-3' : 'excomdos_additem';
-    $displaylayout = $useBootstrapLayout || $ownportfolio ? ' d-flex align-items-center flex-wrap ' . $toolbaralignment : '';
+    $displaylayout = ($useBootstrapLayout || $ownportfolio || $showpdfexport)
+        ? ' d-flex align-items-center flex-wrap ' . $toolbaralignment : '';
     echo '<div class="' . $displayclass . $displaylayout . '">';
 
     if ($allowlayoutchanges) {
@@ -852,6 +856,16 @@ if ($allowlayoutchanges || $type === 'mine') {
         echo '<a target="_blank" href="' . $CFG->wwwroot . '/blocks/exaport/view_items_print.php?courseid=' . $courseid . '" class="btn btn-sm btn-outline-secondary">'
             . block_exaport_fontawesome_icon('print', 'solid', 1)
             . ' ' . get_string("printerfriendly", "group") . '</a>';
+    }
+    if ($showpdfexport) {
+        $pdftitle = get_string('export_portfolio_pdfs', 'block_exaport');
+        echo html_writer::tag('button', block_exaport_fontawesome_icon('file-pdf', 'regular', 1) . ' ' . s($pdftitle) . '…', [
+            'type' => 'button',
+            'class' => 'btn btn-sm btn-outline-secondary',
+            'data-action' => 'exaport-export-pdfs',
+            'aria-haspopup' => 'dialog',
+        ]);
+        $PAGE->requires->js_call_amd('block_exaport/portfolio_pdf_export', 'init', [$pdftitle]);
     }
     echo '</div>';
     echo '</div>';

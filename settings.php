@@ -160,11 +160,15 @@ if ($ADMIN->fulltree) {
         get_string('block_exaport_used_layout', 'block_exaport'),
         get_string('block_exaport_used_layout_body', 'block_exaport', $a), 0, $layouts));
 
-    /*
-    // Export settings
+    // Export settings.
     $settings->add(new admin_setting_heading('exaport/export_settings',
         get_string('settings_export_settings_heading', 'block_exaport'),
         ''));
+    $settings->add(new admin_setting_configcheckbox('block_exaport/allow_portfolio_pdf_export',
+        get_string('settings_allow_portfolio_pdf_export', 'block_exaport'),
+        get_string('settings_allow_portfolio_pdf_export_description', 'block_exaport'), 0));
+
+    /*
     // Generate mysource if it is empty
     $id = get_config('block_exaport', 'mysource');
     if (!$id || !block_exaport\exabis_special_id_generator::validate_id($id)) {

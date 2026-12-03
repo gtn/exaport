@@ -359,9 +359,17 @@
     color: inherit;
 }
 
+#exaport .exaport-portfolio-help {
+    max-width: 65ch;
+}
+
 #exaport .exaport-portfolio-help summary {
     cursor: pointer;
     width: fit-content;
+}
+
+[data-flexitour="container"] .modal-body:has(.exaport-portfolio-tour-description) {
+    padding: 0;
 }
 
 @media (max-width: 575.98px) {

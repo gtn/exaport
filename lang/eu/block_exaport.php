@@ -81,6 +81,7 @@ $string['managecategories'] = 'Kategoriak kudeatu';
 $string['mandatoryfields'] = 'Fitxategiaren izena, kategoria eta sarrera beharrezkoak dira. Bete itzatzu, mesedez.';
 $string['mandatoryfieldsforcat'] = 'Eremuaren izena beharrezkoa da. Bete ezazu, mesedez.';
 $string['myportfolio'] = 'Nire paper-zorroa';
+$string['aboutmyportfolio'] = 'Nire paper-zorroari buruz';
 $string['myportfoliotitle'] = 'Paper-zorroaren modulua: Zure estekak eta fitxategiak hemen gorde.';
 $string['mydialogues'] = 'Nire elkarrizketak';
 $string['mymoodle'] = 'Nire Moodle';

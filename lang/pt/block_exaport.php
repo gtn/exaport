@@ -81,6 +81,7 @@ $string['managecategories'] = 'Gerir categorias';
 $string['mandatoryfields'] = 'S&atilde;o necessários o nome de campo, categoria e introdu&ccedil;&atilde;o. Por favor preencha-os.';
 $string['mandatoryfieldsforcat'] = 'O nome de campo &eacute; necessário. Por favor preencha-o.';
 $string['myportfolio'] = 'O meu portef&oacute;lio';
+$string['aboutmyportfolio'] = 'Sobre o meu portefólio';
 $string['myportfoliotitle'] = 'Adicione as suas liga&ccedil;&otilde;es aqui.';
 $string['mydialogues'] = 'Os meus diálogos';
 $string['mymoodle'] = 'O Meu Moodle';

@@ -81,6 +81,7 @@ $string['managecategories'] = 'Hantera kategorier';
 $string['mandatoryfields'] = 'Fältets namn, kategori och introduktion är obligatoriska. Var vänlig och fyll i dem.';
 $string['mandatoryfieldsforcat'] = 'Fältets namn är obligatoriskt. Var vänlig och fyll i det.';
 $string['myportfolio'] = 'Min portfolio';
+$string['aboutmyportfolio'] = 'Om min portfolio';
 $string['myportfoliotitle'] = 'Exabis ePortfoliomodul: Lägg till dina länkar och filer här.';
 $string['mydialogues'] = 'Mina dialoger';
 $string['mymoodle'] = 'Mitt Moodle';

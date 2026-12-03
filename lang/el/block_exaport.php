@@ -84,6 +84,7 @@ $string['managecategories'] = 'Διαχείριση κατηγοριών';
 $string['mandatoryfields'] = 'Τα πεδία όνομα, κατηγορία και εισαγωγή είναι απαραίτητα';
 $string['mandatoryfieldsforcat'] = 'Παρακαλώ συμπληρώστε το πεδίο.';
 $string['myportfolio'] = 'My Portfolio';
+$string['aboutmyportfolio'] = 'Σχετικά με το Portfolio μου';
 $string['myportfoliotitle'] = 'Exabis ePortfolio module: Εδώ μπορείτε να προσθέσετε τους συνδέσμους και τα αρχεία σας';
 $string['mydialogues'] = 'Οι Διάλογοί μου';
 $string['mymoodle'] = 'My Moodle';

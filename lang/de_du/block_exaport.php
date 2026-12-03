@@ -29,6 +29,7 @@ $string['explainingsharefile'] = 'Um die Datei für andere Teilnehmer/innen zu v
 $string['explainingsharenote'] = 'Um die Notiz für andere Teilnehmer/innen zu veröffentlichen, klicke auf den jeweiligen Namen und speichere dann die Änderungen. Du kannst mehrere Teilnehmer/innen auswählen.';
 $string['mandatoryfields'] = 'Eine Kategorienbezeichnung und eine kurze Beschreibung sind erforderlich. Bitte fülle beides aus.';
 $string['mandatoryfieldsforcat'] = 'Eine Feldbezeichnung ist erforderlich. Bitte fülle diese aus.';
+$string['aboutmyportfolio'] = 'Über mein Portfolio';
 $string['myportfoliotitle'] = 'ePortfolio-Modul: Füge hier Links und Dateien hinzu.';
 $string['emailaccessdescription'] = 'Gib eine E-Mail-Adresse pro Zeile ein.<br />Jede Adresse erhält einen eindeutigen Link mit Zugriff auf diese Sammelmappe. Wenn du eine Adresse entfernst, erlischt der Zugriff über den zugehörigen Link.';
 $string['emailaccessmessagesubject'] = 'Eine Sammelmappe wurde mit dir geteilt';

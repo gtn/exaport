@@ -81,6 +81,7 @@ $string['managecategories'] = 'Administrar categorías';
 $string['mandatoryfields'] = 'Los campos nombre, categoria e introducción son obligatorios. Por favor llénelos.';
 $string['mandatoryfieldsforcat'] = 'El campo nombre es obligatorio. Por favor rellénelo.';
 $string['myportfolio'] = 'Mi Portafolio';
+$string['aboutmyportfolio'] = 'Acerca de mi portafolio';
 $string['myportfoliotitle'] = 'Módulo Exabis ePortfolio: Agrege sus vínculos y archivos aquí.';
 $string['mydialogues'] = 'Mis Diálogos';
 $string['mymoodle'] = 'Mi Moodle';

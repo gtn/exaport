@@ -8,12 +8,21 @@
   "configdata": "{\"placement\":\"bottom\",\"orphan\":false,\"backdrop\":true,\"reflex\":false,\"filtervalues\":{\"cssselector\":[\"#exaport #exaport-show-otherusers-checkbox\"]},\"block_exaport_tour\":\"shared-category-items\"}",
   "steps": [
     {
+      "title": "aboutmyportfolio,block_exaport",
+      "content": "explaining,block_exaport",
+      "contentformat": 1,
+      "targettype": 0,
+      "targetvalue": "#exaport-portfolio-help",
+      "sortorder": 0,
+      "configdata": "{\"placement\":\"right\"}"
+    },
+    {
       "title": "sharedcategoryitemstour_title,block_exaport",
       "content": "show_items_from_other_users_help,block_exaport",
       "contentformat": 1,
       "targettype": 0,
       "targetvalue": "#exaport #exaport-show-otherusers-checkbox",
-      "sortorder": 0,
+      "sortorder": 1,
       "configdata": "{}"
     },
     {
@@ -22,7 +31,7 @@
       "contentformat": 1,
       "targettype": 0,
       "targetvalue": "#exaport #exaport-create-with-upload",
-      "sortorder": 1,
+      "sortorder": 2,
       "configdata": "{\"reflex\":true}"
     },
     {
@@ -31,7 +40,7 @@
       "contentformat": 1,
       "targettype": 0,
       "targetvalue": "#exaport [data-action=\"exaport-create-page-from-file\"]",
-      "sortorder": 2,
+      "sortorder": 3,
       "configdata": "{\"reflex\":true}"
     }
   ]

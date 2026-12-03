@@ -24,6 +24,26 @@ function long_preview_hide(i) {
   document.getElementById("long-preview-" + i).style.display = "none";
 }
 
+document.addEventListener('tool_usertours/stepRender', ({detail: {stepConfig}}) => {
+  if (stepConfig.target !== '#exaport-portfolio-help') {
+    return;
+  }
+  const disclosure = document.getElementById('exaport-portfolio-help');
+  const explanation = document.getElementById('exaport-portfolio-help-text');
+  if (!disclosure || !explanation) {
+    return;
+  }
+
+  // Open the target before Moodle measures it and scrolls to the step.
+  disclosure.open = true;
+
+  // The dialog describes the same explanation while Moodle manages focus and hides the surrounding page.
+  const description = document.createElement('span');
+  description.className = 'exaport-portfolio-tour-description sr-only visually-hidden';
+  description.textContent = explanation.innerText;
+  stepConfig.body = description.outerHTML;
+});
+
 jQueryExaport(function ($) {
   $(".excomdos_cont-type-mine .excomdos_tiletable.layout-folder .excomdos_tile:not(.excomdos_tile_fixed)").draggable({
     scroll: true, // Scroll when dragging.

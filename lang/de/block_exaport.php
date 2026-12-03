@@ -84,6 +84,7 @@ $string['managecategories'] = 'Kategorien verwalten';
 $string['mandatoryfields'] = 'Eine Kategorienbezeichnung und eine kurze Beschreibung sind erforderlich. Bitte füllen Sie beides aus.';
 $string['mandatoryfieldsforcat'] = 'Eine Feldbezeichnung ist erforderlich. Bitte füllen Sie diese aus.';
 $string['myportfolio'] = 'Mein Portfolio';
+$string['aboutmyportfolio'] = 'Über mein Portfolio';
 $string['myportfoliotitle'] = 'ePortfolio-Modul: Fügen Sie hier Links und Dateien hinzu.';
 $string['newlink'] = 'Neuen externen Link hinzufügen';
 $string['newfile'] = 'Neue Datei hinzufügen';

@@ -81,6 +81,7 @@ $string['managecategories'] = 'Kategóriák kezelése';
 $string['mandatoryfields'] = 'A mező neve, kategória és bevezetés elengedhetetlen. Kérem töltse ki ezeket.';
 $string['mandatoryfieldsforcat'] = 'Mező név megadása kötelező. Kérem töltse ki.';
 $string['myportfolio'] = 'Portfólióm';
+$string['aboutmyportfolio'] = 'A portfóliómról';
 $string['myportfoliotitle'] = 'Exabis ePortfolio modul: Adjon hozzá hivatkozásokat és állományokat.';
 $string['mydialogues'] = 'Párbeszédeim';
 $string['mymoodle'] = 'Az én Moodle-om';

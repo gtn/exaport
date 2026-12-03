@@ -85,6 +85,7 @@ $string['managecategories'] = 'Beheer categorie&eum;n';
 $string['mandatoryfields'] = 'De velden naaam, categorie en inleiding zijn verplicht. Vul ze a.u.b. in.';
 $string['mandatoryfieldsforcat'] = 'Het veld naam is verplicht. Vul deze a.u.b. in.';
 $string['myportfolio'] = 'Mijn Portfolio';
+$string['aboutmyportfolio'] = 'Over mijn portfolio';
 $string['myportfoliotitle'] = 'Exabis ePortfolio module: Voeg hier je links en bestanden toe.';
 $string['mydialogues'] = 'Mijn Dialogen';
 $string['mymoodle'] = 'Mijn Moodle';

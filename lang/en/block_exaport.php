@@ -118,6 +118,7 @@ $string['managecategories'] = 'Manage categories';
 $string['mandatoryfields'] = 'The field\'s name, category and intro are required. Please fill them in.';
 $string['mandatoryfieldsforcat'] = 'The field name is required. Please fill them in.';
 $string['myportfolio'] = 'My Portfolio';
+$string['aboutmyportfolio'] = 'About My Portfolio';
 $string['myportfoliotitle'] = 'Exabis ePortfolio module: Add your links and files here.';
 $string['newlink'] = 'Add new link';
 $string['newfile'] = 'Add new file';

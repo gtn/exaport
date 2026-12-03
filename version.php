@@ -19,6 +19,6 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_exaport';
 $plugin->release = '5.2';
-$plugin->version = 2026120202;
+$plugin->version = 2026120204;
 $plugin->requires = 2024100700; // moodle 4.5
 $plugin->maturity = MATURITY_STABLE;

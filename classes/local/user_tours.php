@@ -17,17 +17,17 @@ final class user_tours {
     /** One quick-check marker for the complete list; installed revisions belong to each tour. */
     private const SIGNATURE_CONFIG = 'usertourssignature';
 
-    /** Increase only the revision of a guide that should be replaced and shown again. */
+    /** Installed guide revisions. Additive upgrades are handled in place where specified below. */
     private const TOURS = [
         'item-content' => ['file' => 'item_content.json', 'version' => 1],
-        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 3],
+        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 5],
     ];
 
     /** Keep obsolete identities recognisable so upgrades and uninstall remove their native completion data. */
     private const RETIRED_TOURS = ['upload-create', 'upload-content'];
 
     /**
-     * Add new guides and replace only guides with an older installed revision.
+     * Add new guides and update guides with an older installed revision.
      *
      * Called by the ad-hoc task after plugin installation or upgrade.
      * Never call the User tours API from an upgrade step: its schema may still be old.
@@ -64,8 +64,15 @@ final class user_tours {
                 $pending = self::TOURS;
                 foreach (self::managed_tours() as $tour) {
                     $identity = $tour->get_config('block_exaport_tour');
+                    $installedversion = (int)$tour->get_config('block_exaport_tour_version', 0);
+                    if ($identity === 'shared-category-items' && in_array($installedversion, [3, 4], true) &&
+                            self::TOURS[$identity]['version'] === 5) {
+                        self::anchor_portfolio_intro($tour, self::TOURS[$identity]['file'], $installedversion);
+                        $tour->set_config('block_exaport_tour_version', 5)->persist();
+                        $installedversion = 5;
+                    }
                     if (in_array($identity, self::RETIRED_TOURS, true) ||
-                            (int)$tour->get_config('block_exaport_tour_version', 0) < self::TOURS[$identity]['version']) {
+                            $installedversion < self::TOURS[$identity]['version']) {
                         // Moodle removes this tour's steps and completion preferences with it.
                         $tour->remove();
                     } else {
@@ -88,6 +95,41 @@ final class user_tours {
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Anchor the introduction without resetting the guide or its users.
+     *
+     * @param \tool_usertours\tour $tour Existing My Portfolio guide.
+     * @param string $file Shipped guide definition containing the introduction as its first step.
+     * @param int $installedversion Current guide revision.
+     */
+    private static function anchor_portfolio_intro(\tool_usertours\tour $tour, string $file, int $installedversion): void {
+        $definition = json_decode(file_get_contents(__DIR__ . '/../../db/usertours/' . $file), false, 512, JSON_THROW_ON_ERROR);
+        $intro = $definition->steps[0];
+
+        if ($installedversion === 4) {
+            foreach ($tour->get_steps() as $step) {
+                if ($step->get_title() === 'myportfolio,block_exaport' && $step->get_content() === $intro->content &&
+                        (int)$step->get_targettype() === \tool_usertours\target::TARGET_UNATTACHED) {
+                    $config = json_decode($intro->configdata, true, 512, JSON_THROW_ON_ERROR);
+                    $step->set_title($intro->title)
+                        ->set_targettype($intro->targettype)
+                        ->set_targetvalue($intro->targetvalue)
+                        ->set_config('placement', $config['placement'])
+                        ->persist();
+                    return;
+                }
+            }
+        }
+
+        $intro->id = null;
+        $intro->tourid = $tour->get_id();
+        $step = \tool_usertours\step::load_from_record($intro, true)->persist(true);
+
+        // Moodle appends new steps. Move the introduction before the existing sequence.
+        $step->set_sortorder(-1)->persist();
+        $tour->reset_step_sortorder();
     }
 
     /** Remove only Exaport's registered guides when the plugin is uninstalled. */

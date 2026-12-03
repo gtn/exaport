@@ -1155,11 +1155,13 @@ echo '</div>';
 
 echo '<div style="clear: both;">&nbsp;</div>';
 if ($ownportfolio) {
-    $pref = block_exaport_course_has_desp() ? 'desp_' : '';
-    echo '<details class="exaport-portfolio-help small mb-3">';
-    echo '<summary>' . get_string('moreinfolink', 'block_exaport') . '</summary>';
-    echo '<div class="mt-2">' . text_to_html(get_string($pref . 'explaining', 'block_exaport'))
-        . get_string('explainingmoredata', 'block_exaport') . '</div></details>';
+    $summary = html_writer::tag('summary', get_string('aboutmyportfolio', 'block_exaport'), ['class' => 'small']);
+    $help = text_to_html(block_exaport_get_string('explaining')) . get_string('explainingmoredata', 'block_exaport');
+    $explanation = html_writer::div($help, 'mt-2', ['id' => 'exaport-portfolio-help-text']);
+    echo html_writer::tag('details', $summary . $explanation, [
+        'class' => 'exaport-portfolio-help mb-3',
+        'id' => 'exaport-portfolio-help',
+    ]);
 }
 echo "</div>";
 echo block_exaport_wrapperdivend();

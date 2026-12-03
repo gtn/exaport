@@ -71,6 +71,7 @@ $string['managecategories'] = 'Gérer les catégories';
 $string['mandatoryfields'] = 'Les champs Nom, Catégorie et Intro sont obligatoires. Veuillez les renseigner.';
 $string['mandatoryfieldsforcat'] = 'Le nom du champ est obligatoire. Veuillez le renseigner.';
 $string['myportfolio'] = 'Mes objets';
+$string['aboutmyportfolio'] = 'À propos de mon portfolio';
 $string['myportfoliotitle'] = 'Module E-Portfolio Exabis : ajoutez vos objets ici.';
 $string['newlink'] = 'Ajouter un nouveau lien';
 $string['newfile'] = 'Ajouter un nouveau fichier';

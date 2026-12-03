@@ -84,6 +84,7 @@ $string['managecategories'] = 'Administrar categories';
 $string['mandatoryfields'] = 'Els camps nom, categoria i introducció són necessaris. Si us plau, omple\'ls.';
 $string['mandatoryfieldsforcat'] = 'El camp nom és necessari. Si us plau, omple\'l.';
 $string['myportfolio'] = 'El meu Portafoli';
+$string['aboutmyportfolio'] = 'Sobre el meu portafoli';
 $string['myportfoliotitle'] = 'Mòdul Exabis del portafoli digital: afegeix els teus enllaços i arxius aquí.';
 $string['mydialogues'] = 'Els meus diàlegs';
 $string['mymoodle'] = 'El meu Moodle';

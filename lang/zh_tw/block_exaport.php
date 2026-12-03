@@ -84,6 +84,7 @@ $string['managecategories'] = '管理類別';
 $string['mandatoryfields'] = '必須提供字段的名稱，類別和簡介.請填寫.';
 $string['mandatoryfieldsforcat'] = '必須提供字段名稱. 請填寫.';
 $string['myportfolio'] = '我的檔案袋';
+$string['aboutmyportfolio'] = '關於我的檔案袋';
 $string['myportfoliotitle'] = '電子檔案袋模塊: 在此添加你的連結和文件.';
 $string['mydialogues'] = '我的對話';
 $string['mymoodle'] = '我的Moodle';

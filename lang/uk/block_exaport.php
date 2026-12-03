@@ -259,6 +259,7 @@ $string['movebottom'] = 'Перемістити до низу';
 $string['movetop'] = 'Перемістити до верху';
 $string['myfilearea'] = 'Моя файлова область';
 $string['myportfolio'] = 'Мої Артефакти';
+$string['aboutmyportfolio'] = 'Про моє портфоліо';
 $string['myportfoliotitle'] = 'Exabis ePortfolio модуль: Додавайте сюди свої посилання та файли';
 $string['name'] = 'Назва';
 $string['new'] = 'Новий';

@@ -81,6 +81,7 @@ $string['managecategories'] = 'Spravovat kategorie';
 $string['mandatoryfields'] = 'Jméno pole, kategorie a úvod jsou vyžadovány. Prosím, vyplňte je.';
 $string['mandatoryfieldsforcat'] = 'Jméno pole je vyžadováno. Prosím, vyplňte jej.';
 $string['myportfolio'] = 'Mé Portfolio';
+$string['aboutmyportfolio'] = 'O mém portfoliu';
 $string['myportfoliotitle'] = 'Exabis ePortfolio modul: Zde přidejte své odkazy a soubory.';
 $string['mydialogues'] = 'Mé dialogy';
 $string['mymoodle'] = 'Můj Moodle';

@@ -3725,12 +3725,14 @@ function block_exaport_get_title_text(?string $title): string {
 /**
  * Renders the shared title search input.
  *
+ * @param bool $fluid Whether the toolbar controls the field width.
  * @return string HTML fragment.
  */
-function block_exaport_render_search_control(): string {
+function block_exaport_render_search_control(bool $fluid = false): string {
     $searchlabel = get_string('share_filter_search_titles', 'block_exaport');
     $searchid = 'exaport-search';
-    $html = '<div class="flex-grow-1" style="min-width: 150px; max-width: 300px;">';
+    $html = $fluid ? '<div class="exaport-filter-search">'
+        : '<div class="flex-grow-1" style="min-width: 150px; max-width: 300px;">';
     $html .= '<label class="sr-only" for="' . s($searchid) . '">' . s($searchlabel) . '</label>';
     $html .= '<input type="text" id="' . s($searchid) . '" class="form-control"'
         . ' placeholder="' . s($searchlabel) . '...">';
@@ -3747,10 +3749,16 @@ function block_exaport_render_search_control(): string {
  * @param string $selectedsort Currently active sort value in "key-dir" format, e.g. "date-desc".
  * @param bool $allowcategorysort Whether to offer Category sorting.
  * @param bool $allowtypesort Whether to offer Type sorting.
+ * @param bool $fluid Whether the toolbar controls the field widths.
  * @return string               HTML fragment (two <div> elements: search input + sort select).
  */
-function block_exaport_render_search_and_sort_controls($selectedsort, bool $allowcategorysort = false, bool $allowtypesort = false) {
-    $html = block_exaport_render_search_control();
+function block_exaport_render_search_and_sort_controls(
+    $selectedsort,
+    bool $allowcategorysort = false,
+    bool $allowtypesort = false,
+    bool $fluid = false
+) {
+    $html = block_exaport_render_search_control($fluid);
     $datelabel = get_string('share_filter_updated', 'block_exaport');
     $namelabel = get_string('title', 'block_exaport');
 
@@ -3772,9 +3780,10 @@ function block_exaport_render_search_and_sort_controls($selectedsort, bool $allo
         $opts['category-asc'] = $categorylabel . ' A-Z';
         $opts['category-desc'] = $categorylabel . ' Z-A';
     }
-    $html .= '<div style="min-width: 180px; max-width: 250px;">';
+    $html .= $fluid ? '<div class="exaport-filter-sort">' : '<div style="min-width: 180px; max-width: 250px;">';
     $html .= '<label class="sr-only" for="' . s($sortid) . '">' . get_string('sort') . '</label>';
-    $html .= '<select id="' . s($sortid) . '" class="form-control custom-select w-100">';
+    $selectclass = $fluid ? 'custom-select form-select' : 'form-control custom-select w-100';
+    $html .= '<select id="' . s($sortid) . '" class="' . $selectclass . '">';
     foreach ($opts as $val => $label) {
         $selected = ($selectedsort === $val) ? ' selected="selected"' : '';
         $html .= '<option value="' . s($val) . '"' . $selected . '>' . s($label) . '</option>';
@@ -3790,15 +3799,17 @@ function block_exaport_render_search_and_sort_controls($selectedsort, bool $allo
  *
  * @param string $entrytype Currently active entry type.
  * @param array $options Map of entry types to component string identifiers. Defaults to the Portfolio options.
+ * @param bool $fluid Whether the toolbar controls the field width.
  * @return string HTML fragment.
  */
 function block_exaport_render_entrytype_control($entrytype, array $options = [
     'all' => 'filter_entry_type_all', 'item' => 'filter_entry_type_items', 'view' => 'filter_entry_type_views',
-]) {
-    $html = '<div style="min-width:160px; max-width:250px;">';
+], bool $fluid = false) {
+    $html = $fluid ? '<div class="exaport-filter-entrytype">' : '<div style="min-width:160px; max-width:250px;">';
     $html .= '<label class="sr-only" for="exaport-entrytype-select">'
         . get_string('filter_entry_type', 'block_exaport') . '</label>';
-    $html .= '<select id="exaport-entrytype-select" class="form-control custom-select">';
+    $selectclass = $fluid ? 'custom-select form-select' : 'form-control custom-select';
+    $html .= '<select id="exaport-entrytype-select" class="' . $selectclass . '">';
     foreach ($options as $val => $key) {
         $html .= '<option value="' . s($val) . '"' . ($entrytype === $val ? ' selected="selected"' : '')
             . '>' . get_string($key, 'block_exaport') . '</option>';

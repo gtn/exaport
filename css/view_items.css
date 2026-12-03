@@ -302,10 +302,96 @@
     color: #303030;
 }
 
+#exaport .exaport-portfolio-filter-row,
+#exaport .exaport-portfolio-filter-options,
+#exaport .exaport-portfolio-display,
+#exaport .exaport-portfolio-display-actions {
+    gap: .5rem;
+}
+
+#exaport .exaport-portfolio-filter-row,
+#exaport .exaport-portfolio-filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+#exaport .exaport-portfolio-filter-row > div {
+    min-width: 0;
+}
+
+#exaport .exaport-filter-search {
+    flex: 2 1 11rem;
+}
+
+#exaport .exaport-filter-sort {
+    flex: 1 1 9rem;
+}
+
+#exaport .exaport-filter-entrytype {
+    flex: 1 1 12rem;
+}
+
+#exaport .exaport-filter-category {
+    flex: 1 1 11rem;
+}
+
+#exaport .exaport-portfolio-create {
+    margin-inline-start: auto;
+}
+
+#exaport .exaport-portfolio-filter-options {
+    column-gap: 1rem;
+}
+
+#exaport .exaport-portfolio-filter-options .icon {
+    margin-inline-start: .25rem;
+}
+
+#exaport .exaport-portfolio-filter-chips:not(:empty) {
+    margin-top: .75rem;
+}
+
+#exaport .exaport-portfolio-display .exaport-icon i,
+#exaport .exaport-portfolio-display .exaport-icon svg,
+#exaport .exaport-portfolio-create .exaport-icon i,
+#exaport .exaport-portfolio-create .exaport-icon svg {
+    color: inherit;
+}
+
+#exaport .exaport-portfolio-help summary {
+    cursor: pointer;
+    width: fit-content;
+}
+
+@media (max-width: 575.98px) {
+    #exaport .exaport-filter-search {
+        flex-basis: 100%;
+    }
+}
+
 #exaport .excomdos_tileimage a {
     display: block;
 }
 
 #exaport .exaport-view-section {
     margin-top: 20px;
+}
+
+/* My Portfolio Details. */
+#exaport .excomdos_cont-type-mine .exaport-view-details .exaport-details-type {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+#exaport .excomdos_cont-type-mine .exaport-view-details .exaport-details-type-icon {
+    display: inline-flex;
+    flex: 0 0 1.5rem;
+    justify-content: center;
+}
+
+#exaport .excomdos_cont-type-mine .exaport-view-details :is(.exaport-details-type, .exaport-details-action)
+    .exaport-icon :is(i, svg) {
+    color: inherit;
 }

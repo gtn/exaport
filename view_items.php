@@ -583,6 +583,7 @@ if (($type === 'extern_category') && $externaccess_category) {
 block_exaport_init_js_css();
 block_exaport_add_iconpack();
 
+$ownportfolio = $type === 'mine';
 if (($type === 'extern_category') && $externaccess_category) {
     echo $OUTPUT->header();
     echo block_exaport_wrapperdivstart();
@@ -590,32 +591,30 @@ if (($type === 'extern_category') && $externaccess_category) {
     $header = $type === 'shared' || $type === 'sharedstudent' ? $sharedcategoryoverview : 'myportfolio';
     block_exaport_print_header($studentsinsharedwithme ? 'shared_with_me' : $header);
 
-    echo "<div class='box generalbox'>";
-    if (block_exaport_course_has_desp()) {
-        $pref = "desp_";
-    } else {
-        $pref = "";
+    if (!$ownportfolio) {
+        $pref = block_exaport_course_has_desp() ? 'desp_' : '';
+        $infobox = text_to_html(get_string($pref . 'explaining', 'block_exaport'));
+        $infobox .= '<a href="#more_artefacts_info" data-toggle="showmore">' . get_string('moreinfolink', 'block_exaport') . '</a>';
+        $infobox .= '<div id="more_artefacts_info" style="display: none;">' . get_string('explainingmoredata', 'block_exaport') . '</div>';
+        echo '<div class="box generalbox">' . $OUTPUT->box($infobox, 'center') . '</div>';
     }
-    $infobox = text_to_html(get_string($pref . "explaining", "block_exaport"));
-    $infobox .= '<a href="#more_artefacts_info" data-toggle="showmore">' . get_string('moreinfolink', 'block_exaport') . '</a>';
-    $infobox .= '<div id="more_artefacts_info" style="display: none;">' . get_string('explainingmoredata', 'block_exaport') . '</div>';
-    echo $OUTPUT->box($infobox, "center");
-    echo "</div>";
 }
 
 echo '<div class="excomdos_cont layout_' . block_exaport_used_layout() . ' excomdos_cont-type-' . $type . '">';
 if ($type === 'sharedstudent') {
     echo html_writer::div(html_writer::link($studentsoverviewurl, get_string('show_mystudents', 'block_exaport')), 'mb-2');
 }
-if ($type == 'mine' && $layout == 'folder') {
-    echo '<div class="exaport-folder-filter mb-3">';
+if ($ownportfolio && $layout === 'folder') {
+    echo '<div class="exaport-folder-filter exaport-portfolio-filters pb-3 border-bottom">';
     // Row 1: search + sort + entry-type filter + category dropdown + create button
     // (same order as the flat-mode filter bar).
-    echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo block_exaport_render_search_and_sort_controls($flatsort, allowtypesort: true);
-    echo block_exaport_render_entrytype_control($entrytype);
-    echo '<div style="min-width: 200px; max-width: 350px;">';
-    echo '<select id="exaport-category-select-folder" onchange="document.location.href=\'' . $PAGE->url->out(false) . '&categoryid=\'+encodeURIComponent(this.value);">';
+    echo '<div class="exaport-portfolio-filter-row">';
+    echo block_exaport_render_search_and_sort_controls($flatsort, allowtypesort: true, fluid: true);
+    echo block_exaport_render_entrytype_control($entrytype, fluid: true);
+    echo '<div class="exaport-filter-category">';
+    echo '<label class="sr-only visually-hidden" for="exaport-category-select-folder">' . get_string('category') . '</label>';
+    echo '<select id="exaport-category-select-folder" class="custom-select form-select" onchange="document.location.href=\''
+        . $PAGE->url->out(false) . '&categoryid=\'+encodeURIComponent(this.value);">';
     echo '<option value="">';
     echo $rootcategory->name;
     if ($rootcategory->item_cnt) {
@@ -633,11 +632,11 @@ if ($type == 'mine' && $layout == 'folder') {
         $PAGE->url->out(false),
     ]);
     // Create button (pushed to right).
-    echo '<div class="ms-auto">';
+    echo '<div class="exaport-portfolio-create">';
     block_exaport_print_create_button($courseid, $categoryid, $type);
     echo '</div>';
     echo '</div>';
-    block_exaport_print_other_users_filter((bool)$show_otherusers);
+    block_exaport_print_portfolio_filter_options((bool)$show_otherusers);
     echo '</div>';
     block_exaport_require_filter_js();
 } else if (($type == 'shared' || $type == 'sharedstudent') && $layout == 'folder') {
@@ -693,18 +692,26 @@ if ($type == 'mine' && $layout == 'folder') {
         $filtercategories[(int)$category->id] = \block_exaport\category_helper::full_path_name($category->id, $categories);
     }
 
-    echo '<div class="exaport-flat-filter mb-3">';
+    echo $ownportfolio ? '<div class="exaport-flat-filter exaport-portfolio-filters pb-3 border-bottom">'
+        : '<div class="exaport-flat-filter mb-3">';
     // Row 1: search + sort dropdown + entry-type filter + category dropdown + create button.
-    echo '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
+    echo $ownportfolio ? '<div class="exaport-portfolio-filter-row">'
+        : '<div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
     // Search input + sort dropdown (shared helper, no duplication).
-    echo block_exaport_render_search_and_sort_controls($flatsort, allowcategorysort: true, allowtypesort: true);
+    echo block_exaport_render_search_and_sort_controls(
+        $flatsort,
+        allowcategorysort: true,
+        allowtypesort: true,
+        fluid: $ownportfolio
+    );
     if (in_array($type, ['mine', 'shared'], true)) {
-        echo block_exaport_render_entrytype_control($entrytype);
+        echo block_exaport_render_entrytype_control($entrytype, fluid: $ownportfolio);
     }
     // Category filter dropdown (simple select; chip multiselect handled by JS).
-    echo '<div style="min-width: 200px; max-width: 350px;">';
+    echo $ownportfolio ? '<div class="exaport-filter-category">' : '<div style="min-width: 200px; max-width: 350px;">';
     echo '<label class="sr-only" for="exaport-category-select">' . get_string('category', 'block_exaport') . '</label>';
-    echo '<select id="exaport-category-select" class="form-control custom-select">';
+    $selectclass = $ownportfolio ? 'custom-select form-select' : 'form-control custom-select';
+    echo '<select id="exaport-category-select" class="' . $selectclass . '">';
     echo '<option value="">' . get_string('category', 'block_exaport') . '</option>';
     if ($type === 'mine') {
         echo '<option value="uncategorized">' . s(get_string('filter_no_category', 'block_exaport')) . '</option>';
@@ -717,7 +724,7 @@ if ($type == 'mine' && $layout == 'folder') {
     echo '</select>';
     echo '</div>';
     // Create button (pushed to right).
-    echo '<div class="ms-auto">';
+    echo $ownportfolio ? '<div class="exaport-portfolio-create">' : '<div class="ms-auto">';
     block_exaport_print_create_button($courseid, $categoryid, $type);
     echo '</div>';
     echo '</div>';
@@ -725,16 +732,19 @@ if ($type == 'mine' && $layout == 'folder') {
     // Only rendered for 'mine': the shared/sharedstudent loaders do not consult this flag,
     // and toggling it while viewing another user's portfolio would silently reconfigure the
     // current user's own portfolio without any visible effect.
-    if ($type == 'mine') {
-        block_exaport_print_other_users_filter((bool)$show_otherusers);
+    if ($ownportfolio) {
+        block_exaport_print_portfolio_filter_options((bool)$show_otherusers, (bool)$show_subcategories);
+    } else {
+        // Row 3: "show items from subcategories" checkbox.
+        echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
+        echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-subcategories-checkbox"'
+            . ($show_subcategories ? ' checked="checked"' : '') . '> ';
+        echo get_string('show_items_from_subcategories', 'block_exaport');
+        echo '</label>';
+        echo '</div>';
     }
-    // Row 3: "show items from subcategories" checkbox.
-    echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-subcategories-checkbox"' . ($show_subcategories ? ' checked="checked"' : '') . '> ';
-    echo get_string('show_items_from_subcategories', 'block_exaport');
-    echo '</label>';
-    echo '</div>';
-    echo '<div id="exaport-filter-chips" class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.4rem;"></div>';
+    $chipspacing = $ownportfolio ? 'exaport-portfolio-filter-chips' : 'mt-2';
+    echo '<div id="exaport-filter-chips" class="' . $chipspacing . ' d-flex flex-wrap align-items-center" style="gap: 0.4rem;"></div>';
     echo '</div>';
 
     // Build category children map for JS (parent_id => [child_id, ...]).
@@ -806,7 +816,9 @@ if ($type === 'extern_category') {
 
 if ($allowlayoutchanges || $type === 'mine') {
     $toolbaralignment = $allowlayoutchanges ? 'justify-content-between' : 'justify-content-end';
-    echo '<div class="excomdos_additem' . ($useBootstrapLayout ? ' d-flex align-items-center flex-wrap ' . $toolbaralignment : '') . '">';
+    $displayclass = $ownportfolio ? 'exaport-portfolio-display my-3' : 'excomdos_additem';
+    $displaylayout = $useBootstrapLayout || $ownportfolio ? ' d-flex align-items-center flex-wrap ' . $toolbaralignment : '';
+    echo '<div class="' . $displayclass . $displaylayout . '">';
 
     if ($allowlayoutchanges) {
         $flaturlparams = ['layout' => 'flat', 'folderlayout' => $folderlayout];
@@ -824,7 +836,8 @@ if ($allowlayoutchanges || $type === 'mine') {
         echo '</div>';
     }
 
-    echo '<div class="d-flex align-items-center" style="gap: 0.5rem;">';
+    echo $ownportfolio ? '<div class="exaport-portfolio-display-actions d-flex flex-wrap align-items-center">'
+        : '<div class="d-flex align-items-center" style="gap: 0.5rem;">';
     if ($allowlayoutchanges) {
         echo '<div class="btn-group exaport-view-toggle" role="group" aria-label="View">';
         echo '<a href="' . $PAGE->url->out(true, ['folderlayout' => 'tiles']) . '" class="btn btn-sm exaport-view-toggle-action ' . ($folderlayout == 'tiles' ? 'btn-primary' : 'btn-outline-secondary') . '" data-folderlayout="tiles">'
@@ -935,8 +948,7 @@ if ($parentcategory) {
     $itemind++;
     $table->data[$itemind] = array();
     $table->data[$itemind]['name'] = '<a href="' . s($parentcategory->url) . '">' . format_string($parentcategory->name) . '</a>';
-    //        $table->data[$itemind]['type'] = '<img src="pix/folderup_32.png" alt="'.block_exaport_get_string('category').'">';
-    $table->data[$itemind]['type'] = block_exaport_fontawesome_icon('folder-open', 'regular', 2, [], [], [], 'up', [], [], [], ['exaport-items-category-middle']);
+    $table->data[$itemind]['type'] = block_exaport_render_details_type($type, 'category', '', true);
     $table->data[$itemind][] = null;
     $table->data[$itemind][] = null;
 }
@@ -946,9 +958,7 @@ foreach ($subcategories as $category) {
     $itemind++;
     $table->data[$itemind] = array();
     $table->data[$itemind]['name'] = '<a href="' . s($category->url) . '">' . format_string($category->name) . '</a>';
-    //        $table->data[$itemind]['type'] = '<img src="'.(@$category->icon ?: 'pix/folder_32_user.png').'" style="max-width:32px">';
-    $table->data[$itemind]['type'] = block_exaport_fontawesome_icon('folder-open', 'regular', 2, [], [], [], '', [], [], [], ['exaport-items-category-middle']);
-
+    $table->data[$itemind]['type'] = block_exaport_render_details_type($type, 'category');
 
     $table->data[$itemind][] = null;
 
@@ -960,17 +970,9 @@ foreach ($subcategories as $category) {
             $table->data[$itemind]['icons'] .= ' <img src="pix/sharedfolder.png" title="shared to other users as a structure">';
         }
 
-        $table->data[$itemind]['icons'] .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/category.php?courseid=' . $courseid .
-            '&id=' . $category->id . '&action=edit">'
-            . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1)
-            //                    .'<img src="pix/edit.png" alt="'.get_string("edit").'" />'
-            . '</a>' .
-            ' <a href="' . $CFG->wwwroot . '/blocks/exaport/category.php?courseid=' . $courseid . '&id=' . $category->id .
-            '&action=delete">'
-            . block_exaport_fontawesome_icon('trash-can', 'regular', 1, [], [], [], '', [], [], [], ['exaport-remove-icon'])
-            //                    .'<img src="pix/del.png" alt="'.get_string("delete").'"/>'
-            . '</a>' .
-            '</span>';
+        $categoryurl = $CFG->wwwroot . '/blocks/exaport/category.php?courseid=' . $courseid . '&id=' . $category->id;
+        $table->data[$itemind]['icons'] .= ' ' . block_exaport_render_portfolio_details_action($categoryurl . '&action=edit', 'edit')
+            . ' ' . block_exaport_render_portfolio_details_action($categoryurl . '&action=delete', 'delete') . '</span>';
     } else { // Category with shared items.
         $table->data[$itemind]['icons'] = '';
     }
@@ -990,13 +992,7 @@ foreach ($items as $item) {
 
     $rowdata = array();
 
-    //        $imgtype = '<img src="pix/'.$item->type.'_32.png" alt="'.get_string($item->type, "block_exaport").'">';
-    //        $imgtype = '<img src="pix/'.$item->type.'_icon.png" alt="'.get_string($item->type, "block_exaport").'" title="'.get_string($item->type, "block_exaport").'" width="32">';
-    // Artefact type.
-    $iconTypeProps = block_exaport_item_icon_type_options($item->type);
-    $imgtype = block_exaport_fontawesome_icon($iconTypeProps['iconName'], $iconTypeProps['iconStyle'], 2, [], [], [], '', [], [], [], ['exaport-items-type-icon']);
-
-    $rowdata['type'] = $imgtype;
+    $rowdata['type'] = block_exaport_render_details_type($type, 'item', $item->type);
 
     $rowdata['name'] = "<a href=\"" . s($url) . "\">" . format_string($item->name) . "</a>";
     if ($type === 'mine') {
@@ -1060,15 +1056,12 @@ foreach ($items as $item) {
             $share = \block_exaport\item_helper::build_share_info($item);
             $icons .= block_exaport_render_share_icon($share);
             if ((int)$item->userid === (int)$USER->id) {
-                $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
-                    . '&id=' . $item->id . '&action=edit">'
-                    . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1)
-                    . '</a>';
+                $itemurl = $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid . '&id=' . $item->id;
+                $icons .= ' ' . block_exaport_render_portfolio_details_action($itemurl . '&action=edit', 'edit');
                 if (block_exaport_item_is_editable($item->id)) {
-                    $icons .= ' <a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
-                        . '&id=' . $item->id . '&action=delete&categoryid=' . $categoryid . '">'
-                        . block_exaport_fontawesome_icon('trash-can', 'regular', 1, [], [], [], '', [], [], [], ['exaport-remove-icon'])
-                        . '</a>';
+                    $icons .= ' ' . block_exaport_render_portfolio_details_action(
+                        $itemurl . '&action=delete&categoryid=' . $categoryid, 'delete'
+                    );
                 } else {
                     $icons .= '<img src="pix/deleteview.png" alt="' . get_string('delete') . '">';
                 }
@@ -1161,23 +1154,42 @@ echo '</div>';
 echo '</div>';
 
 echo '<div style="clear: both;">&nbsp;</div>';
+if ($ownportfolio) {
+    $pref = block_exaport_course_has_desp() ? 'desp_' : '';
+    echo '<details class="exaport-portfolio-help small mb-3">';
+    echo '<summary>' . get_string('moreinfolink', 'block_exaport') . '</summary>';
+    echo '<div class="mt-2">' . text_to_html(get_string($pref . 'explaining', 'block_exaport'))
+        . get_string('explainingmoredata', 'block_exaport') . '</div></details>';
+}
 echo "</div>";
 echo block_exaport_wrapperdivend();
 
 echo $OUTPUT->footer();
 
 /**
- * Print the filter for items others added to the viewer's Categories.
+ * Print the extra filters for the viewer's own portfolio.
  *
- * @param bool $checked Whether to include these items
+ * @param bool $showotherusers Whether to include items from other users.
+ * @param bool|null $showsubcategories Whether to include subcategories, or null in folder mode.
  */
-function block_exaport_print_other_users_filter(bool $checked): void {
+function block_exaport_print_portfolio_filter_options(bool $showotherusers, ?bool $showsubcategories = null): void {
     global $OUTPUT;
 
-    echo '<div class="mt-2 d-flex flex-wrap align-items-center" style="gap: 0.5rem;">';
-    echo '<label style="font-weight:normal; margin:0;"><input type="checkbox" id="exaport-show-otherusers-checkbox"'
-        . ($checked ? ' checked="checked"' : '') . '> ' . get_string('show_items_from_other_users', 'block_exaport') . '</label>';
+    echo '<div class="exaport-portfolio-filter-options small mt-3">';
+    echo '<div class="d-inline-flex align-items-baseline"><div class="form-check">';
+    echo '<input type="checkbox" class="form-check-input" id="exaport-show-otherusers-checkbox"'
+        . ($showotherusers ? ' checked' : '') . '>';
+    echo '<label class="form-check-label" for="exaport-show-otherusers-checkbox">'
+        . get_string('show_items_from_other_users', 'block_exaport') . '</label></div>';
     echo $OUTPUT->help_icon('show_items_from_other_users', 'block_exaport');
+    echo '</div>';
+    if ($showsubcategories !== null) {
+        echo '<div class="form-check">';
+        echo '<input type="checkbox" class="form-check-input" id="exaport-subcategories-checkbox"'
+            . ($showsubcategories ? ' checked' : '') . '>';
+        echo '<label class="form-check-label" for="exaport-subcategories-checkbox">'
+            . get_string('show_items_from_subcategories', 'block_exaport') . '</label></div>';
+    }
     echo '</div>';
 }
 
@@ -1313,6 +1325,55 @@ function block_exaport_print_category_select($categoriesbyparent, $currentcatego
 }
 
 /**
+ * Renders the type cell for a details row.
+ *
+ * @param string $type Portfolio access type.
+ * @param string $entrytype Entry kind: category, item or view.
+ * @param string $itemtype Item subtype, when applicable.
+ * @param bool $parent Whether this row navigates to the parent category.
+ * @return string
+ */
+function block_exaport_render_details_type(string $type, string $entrytype, string $itemtype = '', bool $parent = false): string {
+    $icon = block_exaport_entry_icon_type_options($entrytype, $itemtype);
+    if ($type !== 'mine') {
+        $class = $entrytype === 'category' ? 'exaport-items-category-middle' : 'exaport-items-type-icon';
+        return block_exaport_fontawesome_icon(
+            $icon['iconName'], $icon['iconStyle'], 2, [], [], [], $parent ? 'up' : '', [], [], [], [$class]
+        );
+    }
+
+    $label = match ($entrytype) {
+        'category' => $parent ? 'parentcategory' : 'category',
+        'view' => 'view',
+        default => in_array($itemtype, ['file', 'link', 'note'], true) ? $itemtype : 'item',
+    };
+    $typeicon = $parent ? block_exaport_fontawesome_icon('arrow-up', 'solid', 1)
+        : block_exaport_fontawesome_icon($icon['iconName'], $icon['iconStyle'], 1);
+    return html_writer::span(
+        html_writer::span($typeicon, 'exaport-details-type-icon', ['aria-hidden' => 'true'])
+        . s(get_string($label, 'block_exaport')),
+        'exaport-details-type'
+    );
+}
+
+/**
+ * Renders an Edit or Delete link for My Portfolio details.
+ *
+ * @param string $url Link destination.
+ * @param string $action Action name: edit or delete.
+ * @return string
+ */
+function block_exaport_render_portfolio_details_action(string $url, string $action): string {
+    $delete = $action === 'delete';
+    $label = get_string($action);
+    return html_writer::link($url, block_exaport_fontawesome_icon($delete ? 'trash-can' : 'pen-to-square', 'regular', 1), [
+        'class' => 'exaport-details-action' . ($delete ? ' text-danger' : ''),
+        'aria-label' => $label,
+        'title' => $label,
+    ]);
+}
+
+/**
  * Renders a single view (collection) row for the details table.
  *
  * Returns an html_table_row with data-* attributes for JS filter/sort.
@@ -1343,14 +1404,12 @@ function block_exaport_render_view_table_row(\stdClass $view, int $courseid, str
             . '&id=' . $view->id . '&sesskey=' . sesskey() . '&action=edit';
         $deleteurl = $CFG->wwwroot . '/blocks/exaport/views_mod.php?courseid=' . $courseid
             . '&id=' . $view->id . '&sesskey=' . sesskey() . '&action=delete&confirm=1';
-        $iconscell .= ' <a href="' . s($editurl) . '">' . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1) . '</a>'
-            . ' <a href="' . s($deleteurl) . '">'
-            . block_exaport_fontawesome_icon('trash-can', 'regular', 1, [], [], [], '', [], [], [], ['exaport-remove-icon'])
-            . '</a>';
+        $iconscell .= ' ' . block_exaport_render_portfolio_details_action($editurl, 'edit')
+            . ' ' . block_exaport_render_portfolio_details_action($deleteurl, 'delete');
     }
     $iconscell .= '</span>';
 
-    $typecell = block_exaport_fontawesome_icon('layer-group', 'solid', 2, [], [], [], '', [], [], [], ['exaport-items-type-icon']);
+    $typecell = block_exaport_render_details_type($type, 'view');
     $datecell = userdate($view->timemodified);
 
     $cells = [$namecell, $typecell];

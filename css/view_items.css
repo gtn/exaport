@@ -372,6 +372,12 @@
     padding: 0;
 }
 
+.exaport-portfolio-tour-scroll {
+    max-block-size: max(3rem, calc(50vh - 9rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 @media (max-width: 575.98px) {
     #exaport .exaport-filter-search {
         flex-basis: 100%;

@@ -3807,12 +3807,12 @@ function block_exaport_render_entrytype_control($entrytype, array $options = [
 ], bool $fluid = false) {
     $html = $fluid ? '<div class="exaport-filter-entrytype">' : '<div style="min-width:160px; max-width:250px;">';
     $html .= '<label class="sr-only" for="exaport-entrytype-select">'
-        . get_string('filter_entry_type', 'block_exaport') . '</label>';
+        . s(get_string('filter_entry_type', 'block_exaport')) . '</label>';
     $selectclass = $fluid ? 'custom-select form-select' : 'form-control custom-select';
     $html .= '<select id="exaport-entrytype-select" class="' . $selectclass . '">';
     foreach ($options as $val => $key) {
         $html .= '<option value="' . s($val) . '"' . ($entrytype === $val ? ' selected="selected"' : '')
-            . '>' . get_string($key, 'block_exaport') . '</option>';
+            . '>' . s(get_string($key, 'block_exaport')) . '</option>';
     }
     $html .= '</select></div>';
     return $html;

@@ -17,6 +17,9 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class user_tours_test extends \advanced_testcase {
+    /** The body that identifies the plugin's shipped introduction. */
+    private const STOCK_INTRO_CONTENT = '<span class="exaport-portfolio-tour-stock"></span>';
+
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
@@ -68,7 +71,7 @@ final class user_tours_test extends \advanced_testcase {
             $this->assertSame(1, $guide->get_config('showtourwhen', 1));
         }
         $this->assertSame(1, $first['item-content']->get_config('block_exaport_tour_version'));
-        $this->assertSame(5, $first['shared-category-items']->get_config('block_exaport_tour_version'));
+        $this->assertSame(6, $first['shared-category-items']->get_config('block_exaport_tour_version'));
 
         $registered = $DB->get_records('tool_usertours_tours');
         $steps = $DB->get_records('tool_usertours_steps');
@@ -128,18 +131,24 @@ final class user_tours_test extends \advanced_testcase {
     /** Existing guide revisions that must keep their native tour identity. */
     public static function portfolio_intro_revisions(): array {
         return [
-            'revision 3' => [3, false, 2026120202],
-            'revision 4 with stock intro' => [4, true, 2026120203],
-            'revision 4 without intro' => [4, false, 2026120203],
+            'revision 3' => [3, 2026120202, null],
+            'revision 4 with stock intro' => [4, 2026120203, 'explaining,block_exaport'],
+            'revision 4 without intro' => [4, 2026120203, null],
+            'revision 5 with stock intro' => [5, 2026120204, 'explaining,block_exaport', (int)FORMAT_HTML, true],
+            'revision 5 with customized body' => [5, 2026120204, '<p>Site-specific portfolio introduction</p>'],
+            'revision 5 with a different format' => [5, 2026120204, 'explaining,block_exaport', (int)FORMAT_PLAIN],
+            'revision 5 with intro removed' => [5, 2026120204, null],
         ];
     }
 
     /** @dataProvider portfolio_intro_revisions */
     #[DataProvider('portfolio_intro_revisions')]
-    public function test_upgrade_anchors_portfolio_intro_without_replaying_completed_tour(
+    public function test_upgrade_updates_portfolio_intro_without_replaying_completed_tour(
         int $revision,
-        bool $hasstockintro,
-        int $oldversion
+        int $oldversion,
+        ?string $legacybody,
+        ?int $contentformat = null,
+        bool $markstockintro = false
     ): void {
         global $CFG, $DB;
 
@@ -147,13 +156,18 @@ final class user_tours_test extends \advanced_testcase {
         require_once($CFG->libdir . '/upgradelib.php');
 
         $definition = json_decode(file_get_contents(__DIR__ . '/../db/usertours/shared_category_items.json'));
-        if ($hasstockintro) {
-            $definition->steps[0]->title = 'myportfolio,block_exaport';
-            $definition->steps[0]->targettype = \tool_usertours\target::TARGET_UNATTACHED;
-            $definition->steps[0]->targetvalue = '';
-            $definition->steps[0]->configdata = '{"backdrop":false}';
-        } else {
+        if ($legacybody === null) {
             array_shift($definition->steps);
+        } else {
+            $intro = $definition->steps[0];
+            $intro->content = $legacybody;
+            $intro->contentformat = $contentformat ?? (int)FORMAT_HTML;
+            $intro->configdata = '{"backdrop":false,"placement":"left"}';
+            if ($revision === 4) {
+                $intro->title = 'myportfolio,block_exaport';
+                $intro->targettype = \tool_usertours\target::TARGET_UNATTACHED;
+                $intro->targetvalue = '';
+            }
         }
         $guide = \tool_usertours\manager::import_tour_from_json(json_encode($definition));
         $guide->set_config('block_exaport_tour_version', $revision)
@@ -162,9 +176,8 @@ final class user_tours_test extends \advanced_testcase {
             ->persist();
         $tourid = $guide->get_id();
         $steps = array_values($guide->get_steps());
-        $steps[$hasstockintro ? 1 : 0]->set_title('Site-specific sharing instructions')->persist();
+        $steps[$legacybody === null ? 0 : 1]->set_title('Site-specific sharing instructions')->persist();
         $existingsteps = $DB->get_records('tool_usertours_steps', ['tourid' => $tourid], 'sortorder ASC');
-        $existingintro = $hasstockintro ? array_shift($existingsteps) : null;
         $existingtour = $DB->get_record('tool_usertours_tours', ['id' => $tourid]);
 
         $completed = $this->getDataGenerator()->create_user();
@@ -183,7 +196,7 @@ final class user_tours_test extends \advanced_testcase {
         $preferences = $DB->get_records_list('user_preferences', 'name', $prefnames);
 
         $this->setAdminUser();
-        set_config('usertourssignature', 'before-anchored-portfolio-intro', 'block_exaport');
+        set_config('usertourssignature', 'before-stock-portfolio-intro', 'block_exaport');
         set_config('version', $oldversion, 'block_exaport');
         $this->assertTrue(xmldb_block_exaport_upgrade($oldversion));
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
@@ -192,28 +205,36 @@ final class user_tours_test extends \advanced_testcase {
         $guide = $this->guides()['shared-category-items'];
         $this->assertSame($tourid, $guide->get_id());
         $config = json_decode($existingtour->configdata);
-        $config->block_exaport_tour_version = 5;
+        $config->block_exaport_tour_version = 6;
         $existingtour->configdata = json_encode($config);
         $this->assertEquals($existingtour, $DB->get_record('tool_usertours_tours', ['id' => $tourid]));
         $this->assertEquals($preferences, $DB->get_records_list('user_preferences', 'name', $prefnames));
 
         $steps = $DB->get_records('tool_usertours_steps', ['tourid' => $tourid], 'sortorder ASC');
-        $intro = array_shift($steps);
-        $this->assertSame('aboutmyportfolio,block_exaport', $intro->title);
-        $this->assertSame('explaining,block_exaport', $intro->content);
-        $this->assertSame(\tool_usertours\target::TARGET_SELECTOR, (int)$intro->targettype);
-        $this->assertSame('#exaport-portfolio-help', $intro->targetvalue);
-        $introconfig = json_decode($intro->configdata, true);
-        $this->assertSame('right', $introconfig['placement']);
-        if ($existingintro) {
-            $this->assertSame($existingintro->id, $intro->id);
-            $this->assertFalse($introconfig['backdrop']);
-        } else {
-            foreach ($existingsteps as $step) {
-                $step->sortorder++;
+        if ($revision === 5) {
+            if ($markstockintro) {
+                reset($existingsteps)->content = self::STOCK_INTRO_CONTENT;
             }
+            $this->assertEquals($existingsteps, $steps);
+        } else {
+            $intro = array_shift($steps);
+            $this->assertSame('aboutmyportfolio,block_exaport', $intro->title);
+            $this->assertSame(self::STOCK_INTRO_CONTENT, $intro->content);
+            $this->assertSame(\tool_usertours\target::TARGET_SELECTOR, (int)$intro->targettype);
+            $this->assertSame('#exaport-portfolio-help', $intro->targetvalue);
+            $introconfig = json_decode($intro->configdata, true);
+            $this->assertSame('right', $introconfig['placement']);
+            if ($legacybody !== null) {
+                $existingintro = array_shift($existingsteps);
+                $this->assertSame($existingintro->id, $intro->id);
+                $this->assertFalse($introconfig['backdrop']);
+            } else {
+                foreach ($existingsteps as $step) {
+                    $step->sortorder++;
+                }
+            }
+            $this->assertEquals(array_values($existingsteps), array_values($steps));
         }
-        $this->assertEquals(array_values($existingsteps), array_values($steps));
         $this->setUser($completed);
         $this->assertFalse($guide->should_show_for_user());
         $this->setUser($requested);
@@ -269,7 +290,7 @@ final class user_tours_test extends \advanced_testcase {
         $definition = json_decode(file_get_contents(__DIR__ . '/../db/usertours/shared_category_items.json'));
         $this->assertSame($definition->pathmatch, $replacement->get_pathmatch());
         $this->assertTrue($replacement->is_enabled());
-        $this->assertSame(5, $replacement->get_config('block_exaport_tour_version'));
+        $this->assertSame(6, $replacement->get_config('block_exaport_tour_version'));
         $steps = $replacement->get_steps();
         $this->assertSame($definition->steps[0]->content, reset($steps)->get_content());
         $this->assertSame($editor->get_id(), $guides['item-content']->get_id());
@@ -400,7 +421,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
         $this->assertCount(2, $this->guides());
-        $this->assertSame('2026120204', get_config('block_exaport', 'version'));
+        $this->assertSame('2026120205', get_config('block_exaport', 'version'));
     }
 
     public function test_queued_registration_task_is_idempotent(): void {
@@ -505,7 +526,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertCount(4, $steps);
         $intro = reset($steps);
         $this->assertSame('aboutmyportfolio,block_exaport', $intro->get_title());
-        $this->assertSame('explaining,block_exaport', $intro->get_content());
+        $this->assertSame(self::STOCK_INTRO_CONTENT, $intro->get_content());
         $this->assertSame(\tool_usertours\target::TARGET_SELECTOR, (int)$intro->get_targettype());
         $this->assertSame('#exaport-portfolio-help', $intro->get_targetvalue());
         $this->assertSame('right', $intro->get_config('placement'));
@@ -684,7 +705,7 @@ final class user_tours_test extends \advanced_testcase {
         $guides = $this->guides();
         $this->assertCount(2, $guides);
         $this->assertSame(1, $guides['item-content']->get_config('block_exaport_tour_version'));
-        $this->assertSame(5, $guides['shared-category-items']->get_config('block_exaport_tour_version'));
+        $this->assertSame(6, $guides['shared-category-items']->get_config('block_exaport_tour_version'));
     }
 
     public function test_completed_signature_skips_database_work_with_warm_configuration_cache(): void {

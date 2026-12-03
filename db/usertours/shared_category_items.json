@@ -9,7 +9,7 @@
   "steps": [
     {
       "title": "aboutmyportfolio,block_exaport",
-      "content": "explaining,block_exaport",
+      "content": "<span class=\"exaport-portfolio-tour-stock\"></span>",
       "contentformat": 1,
       "targettype": 0,
       "targetvalue": "#exaport-portfolio-help",

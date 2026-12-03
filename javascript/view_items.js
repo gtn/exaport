@@ -37,6 +37,24 @@ document.addEventListener('tool_usertours/stepRender', ({detail: {stepConfig}}) 
   // Open the target before Moodle measures it and scrolls to the step.
   disclosure.open = true;
 
+  // Administrator-authored steps can target the same disclosure and keep their own text.
+  if (stepConfig.body?.trim() !== '<span class="exaport-portfolio-tour-stock"></span>') {
+    return;
+  }
+
+  const viewportHeight = window.visualViewport?.height || window.innerHeight;
+  // Leave room for Moodle's dialog and navigation alongside the highlighted explanation.
+  if (disclosure.getBoundingClientRect().height + 200 > viewportHeight) {
+    const description = document.createElement('div');
+    description.className = 'exaport-portfolio-tour-scroll';
+    description.tabIndex = 0;
+    description.innerHTML = explanation.innerHTML;
+    stepConfig.target = '#exaport-portfolio-help > summary';
+    stepConfig.placement = 'top';
+    stepConfig.body = description.outerHTML;
+    return;
+  }
+
   // The dialog describes the same explanation while Moodle manages focus and hides the surrounding page.
   const description = document.createElement('span');
   description.className = 'exaport-portfolio-tour-description sr-only visually-hidden';

@@ -20,8 +20,11 @@ final class user_tours {
     /** Installed guide revisions. Additive upgrades are handled in place where specified below. */
     private const TOURS = [
         'item-content' => ['file' => 'item_content.json', 'version' => 1],
-        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 5],
+        'shared-category-items' => ['file' => 'shared_category_items.json', 'version' => 6],
     ];
+
+    /** Translated body shipped before the portfolio intro acquired its stock marker. */
+    private const LEGACY_PORTFOLIO_INTRO_CONTENT = 'explaining,block_exaport';
 
     /** Keep obsolete identities recognisable so upgrades and uninstall remove their native completion data. */
     private const RETIRED_TOURS = ['upload-create', 'upload-content'];
@@ -65,11 +68,11 @@ final class user_tours {
                 foreach (self::managed_tours() as $tour) {
                     $identity = $tour->get_config('block_exaport_tour');
                     $installedversion = (int)$tour->get_config('block_exaport_tour_version', 0);
-                    if ($identity === 'shared-category-items' && in_array($installedversion, [3, 4], true) &&
-                            self::TOURS[$identity]['version'] === 5) {
-                        self::anchor_portfolio_intro($tour, self::TOURS[$identity]['file'], $installedversion);
-                        $tour->set_config('block_exaport_tour_version', 5)->persist();
-                        $installedversion = 5;
+                    if ($identity === 'shared-category-items' && in_array($installedversion, [3, 4, 5], true) &&
+                            self::TOURS[$identity]['version'] === 6) {
+                        self::upgrade_portfolio_intro($tour, self::TOURS[$identity]['file'], $installedversion);
+                        $tour->set_config('block_exaport_tour_version', 6)->persist();
+                        $installedversion = 6;
                     }
                     if (in_array($identity, self::RETIRED_TOURS, true) ||
                             $installedversion < self::TOURS[$identity]['version']) {
@@ -98,22 +101,36 @@ final class user_tours {
     }
 
     /**
-     * Anchor the introduction without resetting the guide or its users.
+     * Update the shipped introduction without resetting the guide or its users.
      *
      * @param \tool_usertours\tour $tour Existing My Portfolio guide.
      * @param string $file Shipped guide definition containing the introduction as its first step.
      * @param int $installedversion Current guide revision.
      */
-    private static function anchor_portfolio_intro(\tool_usertours\tour $tour, string $file, int $installedversion): void {
+    private static function upgrade_portfolio_intro(\tool_usertours\tour $tour, string $file, int $installedversion): void {
         $definition = json_decode(file_get_contents(__DIR__ . '/../../db/usertours/' . $file), false, 512, JSON_THROW_ON_ERROR);
         $intro = $definition->steps[0];
 
+        if ($installedversion === 5) {
+            foreach ($tour->get_steps() as $step) {
+                if ($step->get_title() === $intro->title && $step->get_content() === self::LEGACY_PORTFOLIO_INTRO_CONTENT &&
+                        (int)$step->get_targettype() === \tool_usertours\target::TARGET_SELECTOR &&
+                        $step->get_targetvalue() === $intro->targetvalue && $step->get_contentformat() === (int)FORMAT_HTML) {
+                    $step->set_content($intro->content, $intro->contentformat)->persist();
+                    break;
+                }
+            }
+            return;
+        }
+
         if ($installedversion === 4) {
             foreach ($tour->get_steps() as $step) {
-                if ($step->get_title() === 'myportfolio,block_exaport' && $step->get_content() === $intro->content &&
+                if ($step->get_title() === 'myportfolio,block_exaport' &&
+                        $step->get_content() === self::LEGACY_PORTFOLIO_INTRO_CONTENT &&
                         (int)$step->get_targettype() === \tool_usertours\target::TARGET_UNATTACHED) {
                     $config = json_decode($intro->configdata, true, 512, JSON_THROW_ON_ERROR);
                     $step->set_title($intro->title)
+                        ->set_content($intro->content, $intro->contentformat)
                         ->set_targettype($intro->targettype)
                         ->set_targetvalue($intro->targetvalue)
                         ->set_config('placement', $config['placement'])

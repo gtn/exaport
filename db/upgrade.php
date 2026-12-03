@@ -1676,5 +1676,10 @@ function xmldb_block_exaport_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026120204, 'exaport');
     }
 
+    if ($oldversion < 2026120205) {
+        \core\task\manager::queue_adhoc_task(new \block_exaport\task\register_user_tours(), true);
+        upgrade_block_savepoint(true, 2026120205, 'exaport');
+    }
+
     return $result;
 }

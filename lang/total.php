@@ -423,6 +423,10 @@ return [
         'Mein Portfolio',
         'My Portfolio',
     ],
+    'aboutmyportfolio' => [
+        'Über mein Portfolio',
+        'About My Portfolio',
+    ],
     'myportfoliotitle' => [
         'ePortfolio-Modul: Fügen Sie hier Links und Dateien hinzu.',
         'Exabis ePortfolio module: Add your links and files here.',
@@ -1603,8 +1607,8 @@ return [
         'Show',
     ],
     'filter_entry_type_all' => [
-        'Alle (Seiten &amp; Sammelmappen)',
-        'All (pages &amp; collections)',
+        'Alle (Seiten & Sammelmappen)',
+        'All (pages & collections)',
     ],
     'filter_entry_type_items' => [
         'Nur Seiten',

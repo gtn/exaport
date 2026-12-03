@@ -323,6 +323,33 @@ final class view_sharing_test extends \advanced_testcase {
         $this->assertEmpty($view, 'View without category grant must not be accessible');
     }
 
+    public function test_view_url_rewrite_skips_unsaved_collection(): void {
+        global $DB;
+
+        $this->setUser($this->owner);
+        $content = '<img src="https://example.invalid/pluginfile.php/123/block_exaport/resume_editor_cover/1/cover.png">';
+        $reads = $DB->perf_get_reads();
+        $this->assertSame($content, block_exaport_add_view_access_parameter_to_url($content, (object)['id' => null]));
+        $this->assertSame($content, block_exaport_add_view_access_parameter_to_url($content, new \stdClass()));
+        $this->assertSame($reads, $DB->perf_get_reads());
+    }
+
+    public function test_view_url_rewrite_validates_saved_collection_access(): void {
+        $viewid = $this->create_view($this->owner);
+        $access = 'id/' . $this->owner->id . '-' . $viewid;
+        $url = 'https://example.invalid/pluginfile.php/123/block_exaport/resume_editor_cover/1/cover.png';
+        $content = '<img src="' . $url . '">';
+
+        $this->setUser($this->owner);
+        $this->assertSame(
+            '<img src="' . $url . '?access=' . rawurlencode($access) . '">',
+            block_exaport_add_view_access_parameter_to_url($content, (object)['id' => $viewid])
+        );
+
+        $this->setUser($this->recipient);
+        $this->assertSame($content, block_exaport_add_view_access_parameter_to_url($content, $access));
+    }
+
     /**
      * A direct user share remains valid when the view also uses cohort sharing mode.
      */

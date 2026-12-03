@@ -3193,6 +3193,9 @@ function block_exaport_add_view_access_parameter_to_url($content, $accessOrView,
         return $content;
     }
     if (is_object($accessOrView)) {
+        if (empty($accessOrView->id)) {
+            return $content;
+        }
         $access = 'id/' . $USER->id . '-' . $accessOrView->id;
         $accessOrView = $access; // to check the access to the view again
     }

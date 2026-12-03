@@ -207,6 +207,61 @@ final class category_helper_test extends \advanced_testcase {
         $this->assertFalse(block_exaport_can_user_access_shared_item($recipient->id, $pages['Private Page']));
     }
 
+    public function test_shared_item_batches_preserve_owner_scope_and_order(): void {
+        global $DB;
+
+        $generator = $this->getDataGenerator();
+        $recipient = $generator->create_user();
+        $firstowner = $generator->create_user(['lastname' => 'Aardvark']);
+        $secondowner = $generator->create_user(['lastname' => 'Zebra']);
+        $outsider = $this->owner;
+        $firstcategory = $this->create_category($firstowner, 'First category', internshare: 1);
+        for ($i = 0; $i < 99; $i++) {
+            $this->create_category($firstowner, 'Child ' . $i, $firstcategory);
+        }
+        $latercategory = $this->create_category($firstowner, 'Later category', internshare: 1);
+        $secondownercategory = $this->create_category($secondowner, internshare: 1);
+        $privatecategory = $this->create_category($firstowner, 'Private category');
+        foreach ([$firstcategory, $latercategory, $secondownercategory] as $categoryid) {
+            $this->share_with_user($categoryid, $recipient->id);
+        }
+
+        $items = [];
+        foreach ([
+            'Across batches' => [$firstowner->id, [$firstcategory, $latercategory]],
+            'Zulu in first batch' => [$firstowner->id, [$firstcategory]],
+            'Alpha in later batch' => [$firstowner->id, [$latercategory]],
+            'Contribution' => [$secondowner->id, [$firstcategory]],
+            'Unshared owner' => [$outsider->id, [$firstcategory]],
+            'Private item' => [$firstowner->id, [$privatecategory]],
+            'Direct share' => [$outsider->id, []],
+        ] as $name => [$ownerid, $categoryids]) {
+            $items[$name] = (int)$DB->insert_record('block_exaportitem', ['userid' => $ownerid, 'name' => $name, 'type' => 'note']);
+            item_category_helper::sync_item_categories($items[$name], $categoryids);
+        }
+        $DB->insert_record('block_exaportitemshar', [
+            'itemid' => $items['Direct share'],
+            'userid' => $recipient->id,
+            'original' => $outsider->id,
+            'courseid' => SITEID,
+        ]);
+        $this->setUser($recipient);
+
+        $shareditems = block_exaport_get_items_shared_to_user($recipient->id, true);
+        $this->assertSame([
+            $items['Across batches'],
+            $items['Zulu in first batch'],
+            $items['Alpha in later batch'],
+            $items['Contribution'],
+            $items['Direct share'],
+        ], array_keys($shareditems));
+        $this->assertSame($firstcategory, (int)$shareditems[$items['Across batches']]->catid);
+
+        $filtered = block_exaport_get_items_shared_to_user($recipient->id, true, $items['Alpha in later batch']);
+        $this->assertSame([$items['Across batches'], $items['Alpha in later batch']], array_keys($filtered));
+        $this->assertSame($latercategory, (int)$filtered[$items['Across batches']]->catid);
+    }
+
     // -------------------------------------------------------------------------
     // Tests: category_helper::build_share_info
     // -------------------------------------------------------------------------

@@ -1864,48 +1864,37 @@ namespace {
             $sharedcategories = array_intersect($sharedcategories, $cat_from_items);
         }
 
-        // Get items for every user.
-        $sharedcategorieslist = implode(',', $sharedcategories);
-        if (count($sharedcategories) > 100) {
-            $sharedcategorieslistchunked = array_chunk($sharedcategories, 100);
-        } else {
-            $sharedcategorieslistchunked = $sharedcategorieslist;
-        }
-
         if ($onlyitems) {
             $shareditems = [];
-            // Only items for customise blocks. for views_mod.php. Or for check is shared.
-            $selectfunc = function($userid, $catlist) {
-                global $DB;
-                if (!$catlist) {
-                    return array();
-                }
-                $query = "SELECT DISTINCT i.id, i.name, i.type, i.intro as intro, i.url AS link, ic.name AS cname, " .
-                    " ic.id AS catid, ic2.name AS cname_parent, i.userid, COUNT(com.id) As comments" .
-                    " FROM {block_exaportitem} i" .
-                    " LEFT JOIN {block_exaportitemcate} icat ON icat.itemid = i.id" .
-                    " LEFT JOIN {block_exaportcate} ic on icat.cateid = ic.id" .
-                    " LEFT JOIN {block_exaportcate} ic2 on ic.pid = ic2.id" .
-                    " LEFT JOIN {block_exaportitemcomm} com on com.itemid = i.id" .
-                    " WHERE i.userid=? AND icat.cateid IN (" . $catlist . ")" .
-                    " GROUP BY i.id, i.name, i.type, i.intro, i.url, ic.id, ic.name, ic2.name, i.userid" .
-                    " ORDER BY i.name";
-                $useritems = $DB->get_records_sql($query, array($userid));
-                return $useritems;
-            };
-            foreach ($sharedusers as $key => $userid) {
-                if (count($sharedcategories) <= 100) {
-                    $useritems = $selectfunc($userid, $sharedcategorieslist);
-                    $shareditems = $shareditems + $useritems;
-                } else {
-                    // divide to many queries: TODO: is it helping?
-                    foreach ($sharedcategorieslistchunked as $sharedcats) {
-                        $sharedcategorieslist = implode(',', $sharedcats);
-                        $useritems = $selectfunc($userid, $sharedcategorieslist);
-                        $shareditems = $shareditems + $useritems;
+            $categorybatches = array_chunk($sharedcategories, 100);
+            // Batch owners to bound the number of SQL parameters. Match item owners and visible
+            // categories independently so a shared category can include another owner's item.
+            foreach (array_chunk($sharedusers, 500) as $ownerids) {
+                [$ownerfilter, $ownerparams] = $DB->get_in_or_equal($ownerids);
+                $itemsbyowner = [];
+                foreach ($categorybatches as $categoryids) {
+                    [$categoryfilter, $categoryparams] = $DB->get_in_or_equal($categoryids);
+                    $items = $DB->get_records_sql(
+                        "SELECT DISTINCT i.id, i.name, i.type, i.intro AS intro, i.url AS link, ic.name AS cname,
+                                         ic.id AS catid, ic2.name AS cname_parent, i.userid, COUNT(com.id) AS comments
+                           FROM {block_exaportitem} i
+                           JOIN {block_exaportitemcate} icat ON icat.itemid = i.id
+                      LEFT JOIN {block_exaportcate} ic ON icat.cateid = ic.id
+                      LEFT JOIN {block_exaportcate} ic2 ON ic.pid = ic2.id
+                      LEFT JOIN {block_exaportitemcomm} com ON com.itemid = i.id
+                          WHERE i.userid $ownerfilter AND icat.cateid $categoryfilter
+                       GROUP BY i.id, i.name, i.type, i.intro, i.url, ic.id, ic.name, ic2.name, i.userid
+                       ORDER BY i.name",
+                        array_merge($ownerparams, $categoryparams)
+                    );
+                    foreach ($items as $itemkey => $item) {
+                        // Keep the first category batch containing each item.
+                        $itemsbyowner[$item->userid][$itemkey] ??= $item;
                     }
                 }
-
+                foreach ($ownerids as $ownerid) {
+                    $shareditems += $itemsbyowner[$ownerid] ?? [];
+                }
             }
 
             // Add directly (and group) shared items on top of the category-based ones.
@@ -1918,6 +1907,7 @@ namespace {
         } else {
             $sharedartefactsbyuser = array();
             if ($sharedcategories) {
+                $sharedcategorieslist = implode(',', $sharedcategories);
                 foreach ($sharedusers as $key => $userid) {
                     $sharedartefactsbyuser[$key]['userid'] = $userid;
                     $sharedartefactsbyuser[$key]['fullname'] = fullname($DB->get_record('user', array('id' => $userid)));

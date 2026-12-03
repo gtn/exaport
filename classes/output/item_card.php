@@ -107,8 +107,8 @@ class item_card extends card {
             $thumbnailaccess = 'portfolio/id/' . $item->userid;
         }
 
-        $iconTypeProps = block_exaport_item_icon_type_options($item->type);
-        $typelabel     = get_string($item->type, 'block_exaport');
+        $iconTypeProps = block_exaport_entry_icon_type_options('item');
+        $typelabel     = get_string('item', 'block_exaport');
         $title = block_exaport_get_title_text($item->name);
 
         $introtext = '';
@@ -131,7 +131,6 @@ class item_card extends card {
 
         return $this->base_icons() + [
             'itemnamelower' => \core_text::strtolower($title),
-            'itemtype'      => $item->type,
             'catids'        => implode(',', $itemcatids),
             'timemodified'  => (int)$item->timemodified,
             'itemid'        => (int)$item->id,

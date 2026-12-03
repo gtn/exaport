@@ -215,7 +215,7 @@ class shared_with_me_page implements renderable, templatable {
      * @return string HTML
      */
     protected function build_type_icon(\stdClass $row): string {
-        return \block_exaport\share_overview::build_type_icon($row->entity_type, $row->type ?? '');
+        return \block_exaport\share_overview::build_type_icon($row->entity_type);
     }
 
     /**

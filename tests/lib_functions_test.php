@@ -587,15 +587,7 @@ final class lib_functions_test extends \advanced_testcase {
         );
         $this->assertSame(
             ['iconName' => 'note-sticky', 'iconStyle' => 'regular'],
-            block_exaport_entry_icon_type_options('item', 'note')
-        );
-        $this->assertSame(
-            ['iconName' => 'file-lines', 'iconStyle' => 'regular'],
-            block_exaport_entry_icon_type_options('item', 'file')
-        );
-        $this->assertSame(
-            ['iconName' => 'link', 'iconStyle' => 'solid'],
-            block_exaport_entry_icon_type_options('item', 'link')
+            block_exaport_entry_icon_type_options('item')
         );
     }
 }

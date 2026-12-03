@@ -26,22 +26,16 @@ defined('MOODLE_INTERNAL') || die();
 class share_overview {
 
     /**
-     * Build a type icon HTML string for the given entity type.
-     *
-     * Reuses block_exaport_fontawesome_icon() and block_exaport_entry_icon_type_options()
-     * so that the symbols are identical to the ones used for the rows of the details/table
-     * view in view_items.php.
-     * Extracted here to be shared by my_shares_page and shared_with_me_page without duplication.
+     * Build the same type icon used in My Portfolio Details.
      *
      * @param string $entity_type 'item', 'category', or 'view'.
-     * @param string $itemtype    Item sub-type (e.g. 'link', 'file', 'note'); ignored for non-items.
      * @return string HTML
      */
-    public static function build_type_icon(string $entity_type, string $itemtype = ''): string {
+    public static function build_type_icon(string $entity_type): string {
         if (!in_array($entity_type, ['item', 'category', 'view'], true)) {
             return '';
         }
-        $iconprops = block_exaport_entry_icon_type_options($entity_type, $itemtype);
+        $iconprops = block_exaport_entry_icon_type_options($entity_type);
         return block_exaport_fontawesome_icon($iconprops['iconName'], $iconprops['iconStyle'], 1);
     }
 
@@ -81,7 +75,7 @@ class share_overview {
         // Keep other sharing channels in the result when group matches are disabled.
         $groupsenabled = (int)block_exaport_sharegroups_enabled();
 
-        // Items — include the item type so we can show a per-type icon.
+        // Items.
         $items = $DB->get_records_sql(
             "SELECT i.id, i.name AS title, i.type, i.courseid, i.shareall, i.externaccess, i.timemodified,
                     COUNT(DISTINCT ishar.userid) AS cnt_shared_users,

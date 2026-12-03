@@ -60,9 +60,13 @@ if (!$sort && $userpreferences && isset($userpreferences->itemsort)) {
     $sort = $userpreferences->itemsort;
 }
 
-// Check sorting.
+// Every row is a Page. Keep the saved sort when falling back from a legacy Type sort.
 $parsedsort = block_exaport_parse_item_sort($sort, true);
-$sort = $parsedsort[0] . '.' . $parsedsort[1];
+if ($parsedsort[0] === 'type') {
+    $parsedsort = ['date', 'desc'];
+} else {
+    block_exaport_set_user_preferences(['itemsort' => implode('.', $parsedsort)]);
+}
 
 $sortkey = $parsedsort[0];
 
@@ -72,8 +76,6 @@ if ($parsedsort[1] == "desc") {
     $newsort = $sortkey . ".desc";
 }
 $sorticon = $parsedsort[1] . '.png';
-
-block_exaport_set_user_preferences(array('itemsort' => $sort));
 
 $sqlsort = block_exaport_item_sort_to_sql($parsedsort, true);
 
@@ -105,8 +107,7 @@ $table->head['category'] = "<a href='{$CFG->wwwroot}/blocks/exaport/view_items_p
     "sort=" . ($sortkey == 'category' ? $newsort : 'category') . "'>" . get_string("category", "block_exaport") . "</a>";
 $table->size['category'] = "14";
 
-$table->head['type'] = "<a href='{$CFG->wwwroot}/blocks/exaport/view_items_print.php?courseid=$courseid&amp;type=$type&amp;sort=" .
-    ($sortkey == 'type' ? $newsort : 'type') . "'>" . get_string("type", "block_exaport") . "</a>";
+$table->head['type'] = get_string('type', 'block_exaport');
 $table->size['type'] = "14";
 
 $table->head['name'] = "<a href='{$CFG->wwwroot}/blocks/exaport/view_items_print.php?courseid=$courseid&amp;type=$type&amp;sort=" .
@@ -145,7 +146,7 @@ foreach ($items as $item) {
     }
     $table->data[$itemi]['category'] = $category;
 
-    $table->data[$itemi]['type'] = get_string($item->type, "block_exaport");
+    $table->data[$itemi]['type'] = s(get_string('item', 'block_exaport'));
 
     $table->data[$itemi]['name'] = $item->name;
     if ($item->intro) {

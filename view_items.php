@@ -176,7 +176,7 @@ if ($layout !== 'flat' && $sortbycategory) {
 }
 
 // The browser sorts Pages and Collections together by Category or Type after both are loaded.
-$sqlsort = block_exaport_item_sort_to_sql($parsedsort, false);
+$sqlsort = block_exaport_item_sort_to_sql($parsedsort[0] === 'type' ? ['date', $parsedsort[1]] : $parsedsort, false);
 
 $flatsort = implode('-', $parsedsort);
 if ($sortfromurl !== '' && ($layout === 'flat' || !$sortbycategory)) {
@@ -948,7 +948,7 @@ if ($parentcategory) {
     $itemind++;
     $table->data[$itemind] = array();
     $table->data[$itemind]['name'] = '<a href="' . s($parentcategory->url) . '">' . format_string($parentcategory->name) . '</a>';
-    $table->data[$itemind]['type'] = block_exaport_render_details_type($type, 'category', '', true);
+    $table->data[$itemind]['type'] = block_exaport_render_details_type($type, 'category', parent: true);
     $table->data[$itemind][] = null;
     $table->data[$itemind][] = null;
 }
@@ -992,7 +992,7 @@ foreach ($items as $item) {
 
     $rowdata = array();
 
-    $rowdata['type'] = block_exaport_render_details_type($type, 'item', $item->type);
+    $rowdata['type'] = block_exaport_render_details_type($type, 'item');
 
     $rowdata['name'] = "<a href=\"" . s($url) . "\">" . format_string($item->name) . "</a>";
     if ($type === 'mine') {
@@ -1092,7 +1092,7 @@ foreach ($flatItemRows as $flatRow) {
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
     $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($flatRow['item']->name));
-    $row->attributes['data-item-type'] = $flatRow['item']->type;
+    $row->attributes['data-item-type'] = 'item';
     $row->attributes['data-item-date'] = (int)$flatRow['item']->timemodified;
     $row->attributes['data-category-ids'] = implode(',', array_map(function($cat) {
         return (int)$cat->id;
@@ -1115,7 +1115,7 @@ foreach ($folderItemRows as $folderRow) {
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
     $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($folderRow['item']->name));
-    $row->attributes['data-item-type'] = $folderRow['item']->type;
+    $row->attributes['data-item-type'] = 'item';
     $row->attributes['data-item-date'] = (int)$folderRow['item']->timemodified;
     $table->data[] = $row;
 }
@@ -1331,12 +1331,11 @@ function block_exaport_print_category_select($categoriesbyparent, $currentcatego
  *
  * @param string $type Portfolio access type.
  * @param string $entrytype Entry kind: category, item or view.
- * @param string $itemtype Item subtype, when applicable.
  * @param bool $parent Whether this row navigates to the parent category.
  * @return string
  */
-function block_exaport_render_details_type(string $type, string $entrytype, string $itemtype = '', bool $parent = false): string {
-    $icon = block_exaport_entry_icon_type_options($entrytype, $itemtype);
+function block_exaport_render_details_type(string $type, string $entrytype, bool $parent = false): string {
+    $icon = block_exaport_entry_icon_type_options($entrytype);
     if ($type !== 'mine') {
         $class = $entrytype === 'category' ? 'exaport-items-category-middle' : 'exaport-items-type-icon';
         return block_exaport_fontawesome_icon(
@@ -1344,11 +1343,7 @@ function block_exaport_render_details_type(string $type, string $entrytype, stri
         );
     }
 
-    $label = match ($entrytype) {
-        'category' => $parent ? 'parentcategory' : 'category',
-        'view' => 'view',
-        default => in_array($itemtype, ['file', 'link', 'note'], true) ? $itemtype : 'item',
-    };
+    $label = $parent ? 'parentcategory' : $entrytype;
     $typeicon = $parent ? block_exaport_fontawesome_icon('arrow-up', 'solid', 1)
         : block_exaport_fontawesome_icon($icon['iconName'], $icon['iconStyle'], 1);
     return html_writer::span(
@@ -1654,16 +1649,15 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
     $itemContent .= '
         <div class="excomdos_tile excomdos_tile_item exaport-flat-item id-' . $item->id . '" data-entry-type="item"'
         . ' data-item-name="' . s(core_text::strtolower(block_exaport_get_title_text($item->name))) . '"'
-        . ' data-item-type="' . s($item->type) . '" data-category-ids="' . s(implode(',', $itemcatids))
+        . ' data-item-type="item" data-category-ids="' . s(implode(',', $itemcatids))
         . '" data-item-date="' . (int)$item->timemodified . '">
             <div class="excomdos_tilehead">
                     <span class="excomdos_tileinfo">';
-    $iconTypeProps = block_exaport_item_icon_type_options($item->type);
-    // Artefact type.
+    $iconTypeProps = block_exaport_entry_icon_type_options('item');
     $itemContent .= '<span class="excomdos_tileinfo_type">'
         . block_exaport_fontawesome_icon($iconTypeProps['iconName'], $iconTypeProps['iconStyle'], 1, ['artefact_icon'])
         . '<span class="type_title">'
-        . get_string($item->type, "block_exaport")
+        . s(get_string('item', 'block_exaport'))
         . '</span></span>';
     $itemContent .= '
         <br><span class="excomdos_tileinfo_time">' . userdate($item->timemodified) . '</span>

@@ -3319,46 +3319,18 @@ function block_exaport_fontawesome_icon($icon, $iconStyle = 'regular', $iconSize
     return $iconContent;
 }
 
-function block_exaport_item_icon_type_options($itemtype) {
-    // Icon with the type of the item
-    switch ($itemtype) {
-        case 'link':
-            $iconTypes = 'link';
-            $st = 'solid';
-            break;
-        case 'file':
-            $iconTypes = 'file-lines';
-            $st = 'regular';
-            break;
-        default:
-            $iconTypes = 'note-sticky';
-            $st = 'regular';
-            break;
-    }
-    return ['iconName' => $iconTypes, 'iconStyle' => $st];
-}
-
 /**
- * Canonical Exaport icon mapping for an entry (entity) type.
+ * Returns the icon for a portfolio entry.
  *
- * These are the same symbols that are used for the rows of the details/table view
- * in view_items.php: an open outlined folder for categories, a layered stack for
- * views/collections and the item type icon (note, file, link) for items.
- *
- * @param string $entrytype 'category', 'view' or 'item'.
- * @param string $itemtype  Item type ('note', 'file', 'link', ...), only used for items.
+ * @param string $entrytype 'category', 'view' (Collection) or 'item' (Page).
  * @return array ['iconName' => string, 'iconStyle' => string]
  */
-function block_exaport_entry_icon_type_options($entrytype, $itemtype = '') {
-    switch ($entrytype) {
-        case 'category':
-            return ['iconName' => 'folder-open', 'iconStyle' => 'regular'];
-        case 'view':
-            return ['iconName' => 'layer-group', 'iconStyle' => 'solid'];
-        case 'item':
-        default:
-            return block_exaport_item_icon_type_options($itemtype);
-    }
+function block_exaport_entry_icon_type_options($entrytype) {
+    return match ($entrytype) {
+        'category' => ['iconName' => 'folder-open', 'iconStyle' => 'regular'],
+        'view' => ['iconName' => 'layer-group', 'iconStyle' => 'solid'],
+        default => ['iconName' => 'note-sticky', 'iconStyle' => 'regular'],
+    };
 }
 
 

@@ -3507,6 +3507,18 @@ return [
         'PDFs exportieren',
         'Export PDFs',
     ],
+    'portfolio_pdf_preview_count' => [
+        'PDF-Anhänge in der Reihenfolge des Exports ({$a})',
+        'PDF attachments in merge order ({$a})',
+    ],
+    'portfolio_pdf_preview_empty' => [
+        'In der aktuellen Auswahl sind keine PDF-Anhänge vorhanden.',
+        'There are no PDF attachments in the current selection.',
+    ],
+    'portfolio_pdf_preview_unavailable' => [
+        'Einige Seiten oder Anhänge konnten nicht einbezogen werden.',
+        'Some Pages or attachments could not be included.',
+    ],
     'settings_exaport_mysource' => [
         'Source ID',
         'Source ID',

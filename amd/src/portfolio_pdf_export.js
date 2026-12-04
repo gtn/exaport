@@ -1,14 +1,65 @@
+import {call} from 'core/ajax';
 import Modal from 'core/modal';
 import {exception} from 'core/notification';
+import {get_string as getString} from 'core/str';
+import {renderForPromise} from 'core/templates';
 
 /**
- * Open the Portfolio PDF export dialog.
+ * Read the Page IDs left visible by the Portfolio filters, in display order.
+ *
+ * @returns {number[]} Selected Page IDs.
+ */
+const getVisiblePageIds = () => {
+    const pages = document.querySelectorAll('#exaport .exaport-view-section.is-active [data-page-id]');
+    const ids = new Set();
+    pages.forEach(page => {
+        if (page.getClientRects().length) {
+            ids.add(Number(page.dataset.pageId));
+        }
+    });
+    return [...ids];
+};
+
+/**
+ * Open the Portfolio PDF export preview.
  *
  * @param {string} title Localized dialog title.
+ * @param {object} scope Current Portfolio or shared Category context.
  */
-export const init = title => {
+export const init = (title, scope) => {
     const trigger = document.querySelector('[data-action="exaport-export-pdfs"]');
-    trigger?.addEventListener('click', () => {
-        Modal.create({title, show: true, removeOnClose: true, returnElement: trigger}).catch(exception);
+    if (!trigger) {
+        return;
+    }
+    const openModal = async () => Modal.create({
+        title,
+        body: await getString('loading', 'core'),
+        show: true,
+        removeOnClose: true,
+        returnElement: trigger,
     });
+    let opening = false;
+    trigger.addEventListener('click', async () => {
+        if (opening) {
+            return;
+        }
+        const pageids = getVisiblePageIds();
+        opening = true;
+        try {
+            const modal = await openModal().finally(() => {
+                opening = false;
+            });
+            await modal.setBodyContent(call([{
+                methodname: 'block_exaport_get_portfolio_pdf_preview',
+                args: {...scope, pageids},
+            }])[0].then(({files, hasunavailable}) => renderForPromise('block_exaport/portfolio_pdf_preview', {
+                files,
+                hasunavailable,
+                filecount: files.length,
+            })));
+        } catch (error) {
+            exception(error);
+        }
+    });
+    trigger.disabled = false;
 };

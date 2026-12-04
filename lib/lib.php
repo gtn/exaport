@@ -2941,8 +2941,13 @@ function block_exaport_user_categories_into_tree($userid, $with_artifacts = fals
 }
 
 
-function block_exaport_get_items_by_category_and_user($userid, $categoryfilter, $sort = '', $withShared = false, $includesubcategories = []) {
+function block_exaport_get_items_by_category_and_user($userid, $categoryfilter, $sort = '', $withShared = false,
+        $includesubcategories = [], ?array $itemids = null) {
     global $DB;
+    if ($itemids === []) {
+        return [];
+    }
+
     $params = [];
     if ($categoryfilter === null) {
         // All items regardless of category (used by flat mode).
@@ -3020,6 +3025,11 @@ function block_exaport_get_items_by_category_and_user($userid, $categoryfilter, 
         $params[] = $userid;
     }
     $where .= " AND " . block_exaport_get_item_where() . " ";
+    if ($itemids !== null) {
+        [$itemfilter, $itemparams] = $DB->get_in_or_equal($itemids);
+        $where .= " AND i.id $itemfilter ";
+        $params = array_merge($params, $itemparams);
+    }
     $items = $DB->get_records_sql("
             SELECT DISTINCT i.*, COUNT(com.id) As comments
             FROM {block_exaportitem} i

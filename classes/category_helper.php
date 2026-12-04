@@ -24,6 +24,27 @@ defined('MOODLE_INTERNAL') || die();
 class category_helper {
 
     /**
+     * Keep Categories reachable through this owner's shared Category tree.
+     *
+     * @param \stdClass $selecteduser Category owner and their shared Category grants.
+     * @param array $categories Categories keyed by ID.
+     * @return array Authorized Categories, with original keys and order.
+     */
+    public static function filter_shared_categories(\stdClass $selecteduser, array $categories): array {
+        return array_filter($categories, static function($category) use ($selecteduser, $categories) {
+            $visited = [];
+            while ($category && (int)$category->userid === (int)$selecteduser->id && !isset($visited[$category->id])) {
+                if (isset($selecteduser->categories[$category->id])) {
+                    return true;
+                }
+                $visited[$category->id] = true;
+                $category = $category->pid ? ($categories[$category->pid] ?? null) : null;
+            }
+            return false;
+        });
+    }
+
+    /**
      * Check thumbnail access using the same shared roots as category navigation.
      * Display visibility is handled separately; this method checks permission to read a file.
      *

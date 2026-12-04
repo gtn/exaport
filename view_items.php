@@ -21,26 +21,6 @@ require_once(__DIR__ . '/locallib.php');
 use block_exaport\globals as g;
 use function block_exaport\common\print_error;
 
-/**
- * Checks whether the current viewer can reach a Category shared by $selecteduser.
- * A Category is allowed if it or an ancestor from the same owner is in $selecteduser->categories.
- */
-function category_allowed($selecteduser, $categories, $category) {
-    $visited = [];
-    while ($category && (int)$category->userid === (int)$selecteduser->id && !isset($visited[$category->id])) {
-        $visited[$category->id] = true;
-        if (isset($selecteduser->categories[$category->id])) {
-            return true;
-        } else if ($category->pid && isset($categories[$category->pid])) {
-            $category = $categories[$category->pid];
-        } else {
-            break;
-        }
-    }
-
-    return false;
-}
-
 $courseid = optional_param('courseid', 0, PARAM_INT);
 $sort = optional_param('sort', '', PARAM_RAW);
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
@@ -334,9 +314,7 @@ if ($type == 'sharedstudent') {
         ", array($selecteduser->id));
 
         // Reuse the authorized tree for content, navigation and Category labels in both layouts.
-        $categories = array_filter($categories, static function($category) use ($selecteduser, $categories) {
-            return category_allowed($selecteduser, $categories, $category);
-        });
+        $categories = \block_exaport\category_helper::filter_shared_categories($selecteduser, $categories);
         if (!isset($categories[$categoryid])) {
             throw new moodle_exception('not allowed');
         }
@@ -864,8 +842,16 @@ if ($allowlayoutchanges || $type === 'mine' || $showpdfexport) {
             'class' => 'btn btn-sm btn-outline-secondary',
             'data-action' => 'exaport-export-pdfs',
             'aria-haspopup' => 'dialog',
+            'disabled' => 'disabled',
         ]);
-        $PAGE->requires->js_call_amd('block_exaport/portfolio_pdf_export', 'init', [$pdftitle]);
+        $PAGE->requires->js_call_amd('block_exaport/portfolio_pdf_export', 'init', [$pdftitle, [
+            'courseid' => (int)$COURSE->id,
+            'type' => $type,
+            'userid' => $type === 'shared' ? (int)$selecteduser->id : 0,
+            'categoryid' => $type === 'shared' ? $categoryid : (int)$currentcategory->id,
+            'layout' => $layout,
+            'showotherusers' => (bool)$show_otherusers,
+        ]]);
     }
     echo '</div>';
     echo '</div>';
@@ -1105,6 +1091,7 @@ foreach ($flatItemRows as $flatRow) {
     ]);
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
+    $row->attributes['data-page-id'] = (int)$flatRow['item']->id;
     $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($flatRow['item']->name));
     $row->attributes['data-item-type'] = 'item';
     $row->attributes['data-item-date'] = (int)$flatRow['item']->timemodified;
@@ -1128,6 +1115,7 @@ foreach ($folderItemRows as $folderRow) {
     ]);
     $row->attributes['class'] = 'exaport-flat-item';
     $row->attributes['data-entry-type'] = 'item';
+    $row->attributes['data-page-id'] = (int)$folderRow['item']->id;
     $row->attributes['data-item-name'] = core_text::strtolower(block_exaport_get_title_text($folderRow['item']->name));
     $row->attributes['data-item-type'] = 'item';
     $row->attributes['data-item-date'] = (int)$folderRow['item']->timemodified;
@@ -1662,6 +1650,7 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
         : $CFG->wwwroot . '/blocks/exaport/shared_item.php?courseid=' . $courseid . '&access=portfolio/id/' . $item->userid . '&itemid=' . $item->id;
     $itemContent .= '
         <div class="excomdos_tile excomdos_tile_item exaport-flat-item id-' . $item->id . '" data-entry-type="item"'
+        . ' data-page-id="' . (int)$item->id . '"'
         . ' data-item-name="' . s(core_text::strtolower(block_exaport_get_title_text($item->name))) . '"'
         . ' data-item-type="item" data-category-ids="' . s(implode(',', $itemcatids))
         . '" data-item-date="' . (int)$item->timemodified . '">

@@ -1,0 +1,39 @@
+{{!
+    @template block_exaport/portfolio_pdf_preview
+
+    Preview of authorized PDF attachments in export order.
+
+    Example context (json):
+    {
+        "filecount": 1,
+        "hasunavailable": false,
+        "files": [{"filename": "Evidence.pdf", "pagetitle": "Work placement"}]
+    }
+}}
+{{#hasunavailable}}
+    <p class="alert alert-warning">{{#str}} portfolio_pdf_preview_unavailable, block_exaport {{/str}}</p>
+{{/hasunavailable}}
+{{#filecount}}
+    <p>{{#str}} portfolio_pdf_preview_count, block_exaport, {{filecount}} {{/str}}</p>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} file, moodle {{/str}}</th>
+                    <th scope="col">{{#str}} item, block_exaport {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#files}}
+                    <tr>
+                        <td>{{filename}}</td>
+                        <td>{{pagetitle}}</td>
+                    </tr>
+                {{/files}}
+            </tbody>
+        </table>
+    </div>
+{{/filecount}}
+{{^filecount}}
+    <p class="mb-0">{{#str}} portfolio_pdf_preview_empty, block_exaport {{/str}}</p>
+{{/filecount}}

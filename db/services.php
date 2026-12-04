@@ -100,3 +100,11 @@ $services = array (
   ),
 );
 
+// Register browser AJAX separately from the token-based Exaport service.
+$functions['block_exaport_get_portfolio_pdf_preview'] = [
+    'classname' => '\\block_exaport\\external\\get_portfolio_pdf_preview',
+    'description' => 'Preview the current viewer\'s selected Portfolio PDFs.',
+    'type' => 'read',
+    'ajax' => true,
+    'loginrequired' => true,
+];

@@ -58,6 +58,7 @@ final class get_portfolio_pdf_preview extends external_api {
             compact('courseid', 'type', 'userid', 'categoryid', 'layout', 'showotherusers', 'pageids'));
         self::validate_context(context_course::instance($params['courseid']));
         $preview = portfolio_pdf_export::resolve_files(...$params);
+        $preview['fingerprint'] = portfolio_pdf_export::get_selection_fingerprint($preview['files']);
         $preview['files'] = array_map(static function(array $entry): array {
             return ['filename' => $entry['file']->get_filename(), 'pagetitle' => $entry['pagetitle']];
         }, $preview['files']);
@@ -72,6 +73,7 @@ final class get_portfolio_pdf_preview extends external_api {
                 'pagetitle' => new external_value(PARAM_RAW, 'Page title as plain text'),
             ])),
             'hasunavailable' => new external_value(PARAM_BOOL, 'Some selections became unavailable'),
+            'fingerprint' => new external_value(PARAM_ALPHANUM, 'Fingerprint of the ordered preview files'),
         ]);
     }
 }

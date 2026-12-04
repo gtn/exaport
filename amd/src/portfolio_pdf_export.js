@@ -1,4 +1,5 @@
 import {call} from 'core/ajax';
+import Config from 'core/config';
 import Modal from 'core/modal';
 import {exception} from 'core/notification';
 import {get_string as getString} from 'core/str';
@@ -49,14 +50,29 @@ export const init = (title, scope) => {
             const modal = await openModal().finally(() => {
                 opening = false;
             });
-            await modal.setBodyContent(call([{
+            const preview = call([{
                 methodname: 'block_exaport_get_portfolio_pdf_preview',
                 args: {...scope, pageids},
-            }])[0].then(({files, hasunavailable}) => renderForPromise('block_exaport/portfolio_pdf_preview', {
-                files,
-                hasunavailable,
-                filecount: files.length,
-            })));
+            }])[0];
+            await modal.setBodyContent(preview.then(({files, hasunavailable}) =>
+                renderForPromise('block_exaport/portfolio_pdf_preview', {files, hasunavailable, filecount: files.length})
+            ));
+            const {files, fingerprint} = await preview;
+            if (files.length) {
+                await modal.getBodyPromise();
+                const fields = Object.entries({
+                    ...scope,
+                    showotherusers: Number(scope.showotherusers),
+                    pageids: JSON.stringify(pageids),
+                    fingerprint,
+                    sesskey: Config.sesskey,
+                }).map(([name, value]) => ({name, value}));
+                const {html} = await renderForPromise('block_exaport/portfolio_pdf_download_form', {
+                    action: `${Config.wwwroot}/blocks/exaport/download_portfolio_pdf.php`,
+                    fields,
+                });
+                modal.setFooter(html);
+            }
         } catch (error) {
             exception(error);
         }

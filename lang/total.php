@@ -3507,6 +3507,10 @@ return [
         'PDFs exportieren',
         'Export PDFs',
     ],
+    'export_portfolio_pdf_download' => [
+        'PDFs zusammenführen und herunterladen',
+        'Merge and download PDF',
+    ],
     'portfolio_pdf_preview_count' => [
         'PDF-Anhänge in der Reihenfolge des Exports ({$a})',
         'PDF attachments in merge order ({$a})',
@@ -3518,6 +3522,14 @@ return [
     'portfolio_pdf_preview_unavailable' => [
         'Einige Seiten oder Anhänge konnten nicht einbezogen werden.',
         'Some Pages or attachments could not be included.',
+    ],
+    'portfolio_pdf_selection_changed' => [
+        'Die PDF-Auswahl hat sich geändert. Öffnen Sie die Vorschau erneut, um die aktuelle Liste zu sehen.',
+        'The PDFs have changed. Open the preview again to see the updated list.',
+    ],
+    'portfolio_pdf_merge_failed' => [
+        'Die PDFs konnten nicht zusammengeführt werden. Prüfen Sie, ob eine Datei passwortgeschützt ist oder ein nicht unterstütztes PDF-Format verwendet.',
+        'The PDFs could not be merged. Check for password protection or unsupported PDF formats.',
     ],
     'settings_exaport_mysource' => [
         'Source ID',

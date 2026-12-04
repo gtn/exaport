@@ -4,18 +4,22 @@
 
 namespace block_exaport\local;
 
+use assignfeedback_editpdf\pdf;
 use block_exaport\category_helper;
+use Closure;
 use context_system;
 use context_user;
 use invalid_parameter_exception;
 use moodle_exception;
+use RuntimeException;
 use stdClass;
 use stored_file;
+use Throwable;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Resolves the current viewer's selected Portfolio PDF files.
+ * Resolves and merges the current viewer's selected Portfolio PDF files.
  *
  * @package block_exaport
  * @copyright 2026 GTN GmbH
@@ -31,11 +35,11 @@ final class portfolio_pdf_export {
      * @param int $categoryid Current Category, or 0 for the root of My Portfolio.
      * @param string $layout Portfolio layout.
      * @param bool $showotherusers Include contributions in My Portfolio.
-     * @param int[] $pageids Selected Pages in display order.
+     * @param int[]|Closure $pageids Ordered Page IDs or a reader called after export permission checks.
      * @return array{files: array<array{file: stored_file, pagetitle: string}>, hasunavailable: bool}
      */
     public static function resolve_files(int $courseid, string $type, int $userid, int $categoryid, string $layout,
-            bool $showotherusers, array $pageids): array {
+            bool $showotherusers, array|Closure $pageids): array {
         global $CFG, $USER;
 
         require_once($CFG->dirroot . '/blocks/exaport/lib.php');
@@ -46,6 +50,9 @@ final class portfolio_pdf_export {
             throw new moodle_exception('nopermissions', 'error');
         }
         require_capability('block/exaport:export', $context);
+        if ($pageids instanceof Closure) {
+            $pageids = $pageids();
+        }
 
         if (!in_array($type, ['mine', 'shared'], true) || !in_array($layout, ['folder', 'flat'], true) || $categoryid < 0) {
             throw new invalid_parameter_exception('Invalid Portfolio scope');
@@ -97,6 +104,77 @@ final class portfolio_pdf_export {
     }
 
     /**
+     * Identify the exact, ordered versions of the authorized files.
+     *
+     * @param array $files Files from resolve_files().
+     * @return string Fingerprint to compare when the viewer downloads the selection.
+     */
+    public static function get_selection_fingerprint(array $files): string {
+        $selection = [];
+        foreach ($files as $entry) {
+            $file = $entry['file'];
+            $selection[] = [(int)$file->get_id(), $file->get_contenthash(), $file->get_filename()];
+        }
+        return hash('sha256', serialize($selection));
+    }
+
+    /**
+     * Merge the reauthorized PDFs if they still match the preview.
+     *
+     * @param array $files Files from a fresh resolve_files() call.
+     * @param string $fingerprint Fingerprint returned by the preview.
+     * @return string Path to the combined PDF in Moodle's request directory.
+     */
+    public static function merge_files(array $files, string $fingerprint): string {
+        if (!hash_equals(self::get_selection_fingerprint($files), $fingerprint)) {
+            throw new moodle_exception('portfolio_pdf_selection_changed', 'block_exaport');
+        }
+        if (!$files) {
+            throw new moodle_exception('portfolio_pdf_preview_empty', 'block_exaport');
+        }
+
+        $diagnostic = 'Could not prepare the PDF export.';
+        $reporting = error_reporting();
+        try {
+            // Keep storage and parser warnings out of the download response.
+            error_reporting(0);
+            raise_memory_limit(MEMORY_EXTRA);
+            $directory = make_request_directory();
+            $output = $directory . '/portfolio.pdf';
+            $pdf = new pdf();
+            $inputs = [];
+            $pages = 0;
+            foreach ($files as $entry) {
+                $diagnostic = 'Could not copy a source PDF.';
+                $input = $directory . '/source-' . count($inputs) . '.pdf';
+                if (!$entry['file']->copy_content_to($input)) {
+                    throw new RuntimeException($diagnostic);
+                }
+                // Open each source so the core merger cannot silently skip a zero-page PDF.
+                $diagnostic = 'Could not open a source PDF.';
+                $count = $pdf->setSourceFile($input);
+                if (!is_int($count) || $count < 1) {
+                    throw new RuntimeException($diagnostic);
+                }
+                $pages += $count;
+                $inputs[] = $input;
+            }
+            $diagnostic = 'Could not combine the PDFs.';
+            $mergedpagecount = $pdf->combine_pdfs($inputs, $output);
+            $diagnostic = 'The combined PDF failed validation.';
+            if ($mergedpagecount !== $pages || !is_readable($output) || (new pdf())->setSourceFile($output) !== $pages) {
+                throw new RuntimeException($diagnostic);
+            }
+        } catch (Throwable) {
+            // File and parser exceptions can contain paths. Expose only the fixed stage label.
+            throw new moodle_exception('portfolio_pdf_merge_failed', 'block_exaport', '', null, $diagnostic);
+        } finally {
+            error_reporting($reporting);
+        }
+        return $output;
+    }
+
+    /**
      * Rebuild the current viewer's Category scope before accepting any selection.
      *
      * @param int $ownerid Portfolio or shared Category owner.
@@ -141,6 +219,11 @@ final class portfolio_pdf_export {
                 if ($candidate->get_mimetype() !== 'application/pdf') {
                     continue;
                 }
+                // A repository reference can synchronize external bytes when its content hash is read.
+                if ($candidate->is_external_file()) {
+                    $result['hasunavailable'] = true;
+                    continue;
+                }
                 $path = trim($candidate->get_filepath(), '/');
                 $args = array_merge(
                     explode('/', $access),
@@ -149,7 +232,8 @@ final class portfolio_pdf_export {
                     [$candidate->get_filename()],
                 );
                 $file = block_exaport_get_authorized_file($context, 'item_content_file', $args);
-                if (!$file || (int)$file->get_id() !== (int)$candidate->get_id() || $file->get_mimetype() !== 'application/pdf') {
+                if (!$file || (int)$file->get_id() !== (int)$candidate->get_id()
+                        || $file->get_mimetype() !== 'application/pdf' || $file->is_external_file()) {
                     $result['hasunavailable'] = true;
                     continue;
                 }

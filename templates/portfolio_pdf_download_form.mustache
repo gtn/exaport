@@ -1,0 +1,17 @@
+{{!
+    @template block_exaport/portfolio_pdf_download_form
+
+    Submit the reviewed PDF selection as a Moodle file download.
+
+    Example context (json):
+    {
+        "action": "https://example.test/blocks/exaport/download_portfolio_pdf.php",
+        "fields": [{"name": "courseid", "value": "1"}]
+    }
+}}
+<form method="post" action="{{action}}">
+    {{#fields}}
+        <input type="hidden" name="{{name}}" value="{{value}}">
+    {{/fields}}
+    <button class="btn btn-primary" type="submit">{{#str}} export_portfolio_pdf_download, block_exaport {{/str}}</button>
+</form>

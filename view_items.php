@@ -1253,25 +1253,36 @@ function block_exaport_print_create_button($courseid, $categoryid, $type) {
     }
 
     $allowupload = get_config('block_exaport', 'allow_page_creation_from_file');
+    $createlabel = get_string('create');
+    $createhelp = get_string('portfolio_create_tour_open_menu', 'block_exaport', s('+ ' . $createlabel));
     echo '<div style="position: relative; display: inline-block;">';
-    echo '<button type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown"'
-        . ' aria-expanded="false"' . ($allowupload ? ' id="exaport-create-with-upload"' : '') . '>';
-    echo block_exaport_fontawesome_icon('plus', 'solid', 1) . ' ' . get_string('create');
-    echo '</button>';
+    echo html_writer::tag('button', block_exaport_fontawesome_icon('plus', 'solid', 1) . ' ' . s($createlabel), [
+        'type' => 'button',
+        'id' => 'exaport-create-button',
+        'class' => 'btn btn-primary dropdown-toggle',
+        'data-toggle' => 'dropdown',
+        'data-bs-toggle' => 'dropdown',
+        'aria-expanded' => 'false',
+        'data-tour-help' => $createhelp,
+    ]);
     // Use the same icon symbols as the corresponding entries in the details/table view.
     $itemiconprops = block_exaport_entry_icon_type_options('item');
     $categoryiconprops = block_exaport_entry_icon_type_options('category');
     $viewiconprops = block_exaport_entry_icon_type_options('view');
-    echo '<div class="dropdown-menu dropdown-menu-right dropdown-menu-end">';
-    echo '<a class="dropdown-item" href="' . $createartefacturl . '">'
-        . block_exaport_fontawesome_icon($itemiconprops['iconName'], $itemiconprops['iconStyle'], 1) . ' '
-        . get_string("viewitem", "block_exaport") . '</a>';
+    echo '<div id="exaport-create-menu" class="dropdown-menu dropdown-menu-right dropdown-menu-end">';
+    echo html_writer::link($createartefacturl,
+        block_exaport_fontawesome_icon($itemiconprops['iconName'], $itemiconprops['iconStyle'], 1) . ' '
+        . s(get_string('viewitem', 'block_exaport')), [
+            'class' => 'dropdown-item',
+            'data-tour-description' => get_string('portfolio_create_tour_page', 'block_exaport'),
+        ]);
     if ($allowupload) {
         $uploadlabel = get_string('upload_a_file', 'block_exaport');
         echo html_writer::tag('button', block_exaport_fontawesome_icon('upload', 'solid', 1) . ' ' . s($uploadlabel), [
             'type' => 'button',
             'class' => 'dropdown-item',
             'data-action' => 'exaport-create-page-from-file',
+            'data-tour-description' => get_string('portfolio_create_tour_upload', 'block_exaport'),
         ]);
         $PAGE->requires->js_call_amd('block_exaport/create_page_from_file', 'init', [
             [
@@ -1284,13 +1295,19 @@ function block_exaport_print_create_button($courseid, $categoryid, $type) {
         ]);
     }
     if ($type == 'mine') {
-        echo '<a class="dropdown-item" href="' . $createcategoryurl . '">'
-            . block_exaport_fontawesome_icon($categoryiconprops['iconName'], $categoryiconprops['iconStyle'], 1) . ' '
-            . get_string("category", "block_exaport") . '</a>';
+        echo html_writer::link($createcategoryurl,
+            block_exaport_fontawesome_icon($categoryiconprops['iconName'], $categoryiconprops['iconStyle'], 1) . ' '
+            . s(get_string('category', 'block_exaport')), [
+                'class' => 'dropdown-item',
+                'data-tour-description' => get_string('portfolio_create_tour_category', 'block_exaport'),
+            ]);
         if ($CFG->block_exaport_enable_views) {
-            echo '<a class="dropdown-item" href="' . $createviewurl . '">'
-                . block_exaport_fontawesome_icon($viewiconprops['iconName'], $viewiconprops['iconStyle'], 1) . ' '
-                . get_string("add_view_entry", "block_exaport") . '</a>';
+            echo html_writer::link($createviewurl,
+                block_exaport_fontawesome_icon($viewiconprops['iconName'], $viewiconprops['iconStyle'], 1) . ' '
+                . s(get_string('add_view_entry', 'block_exaport')), [
+                    'class' => 'dropdown-item',
+                    'data-tour-description' => get_string('portfolio_create_tour_collection', 'block_exaport'),
+                ]);
         }
     }
     echo '</div>';

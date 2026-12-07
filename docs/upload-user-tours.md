@@ -32,6 +32,10 @@ with Moodle's **Reset user tour on this page** link. Administrators can reset a
 guide for all users when they want to explain a significant change again.
 English, German, Dutch and French text is supplied through Exaport's language strings.
 
+The separate **My Portfolio** tour explains the options shown in the **Create**
+menu. Its explanation follows the menu that the user can actually open, including
+the upload shortcut and Collections when enabled.
+
 ## Registration and lifecycle
 
 Installation and upgrade queue the native `register_user_tours` ad-hoc task to
@@ -57,7 +61,7 @@ Each installed guide stores `block_exaport_tour` and
 `block_exaport_tour_version` in its existing `tool_usertours_tours.configdata`
 field. There are no per-tour entries in `config_plugins` and no custom completion
 table. Moodle owns the per-user completion and replay preferences. The common
-guide has identity `item-content` and revision 1. Upgrade 2026111800 retires
+guide has identity `item-content` and revision 2. Upgrade 2026111800 retires
 `upload-create` and `upload-content` through Moodle's API, removing those old
 guides and their completion preferences. The combined guide is then offered once.
 

@@ -1563,28 +1563,44 @@ return [
         'Page owner: {$a}',
     ],
     'show_items_from_other_users_help' => [
-        'Aktivieren Sie dieses Kästchen, um Einträge zu sehen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von Ihren Kursleitenden. Ist das Kästchen deaktiviert, zeigt Ihr Portfolio nur Ihre eigenen Einträge. Ihre Auswahl wird gespeichert.',
-        'Tick this box to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.',
+        'Aktivieren Sie <strong>„Einträge von anderen Nutzer/innen in Ihren geteilten Kategorien anzeigen“</strong>, um Einträge zu sehen, die andere Personen zu Ihren geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von Ihren Kursleitenden. Ist das Kästchen deaktiviert, zeigt Ihr Portfolio nur Ihre eigenen Einträge. Ihre Auswahl wird gespeichert.',
+        'Tick <strong>“Show items from other users in your shared categories”</strong> to see items that other people added to your shared categories, such as documents from your trainer. When the box is unticked, My Portfolio shows only your own items. Your choice is saved.',
     ],
     'sharedcategoryitemstour_name' => [
         'Exaport: Mein Portfolio',
         'Exaport: My Portfolio',
     ],
     'sharedcategoryitemstour_description' => [
-        'Erklärt, wie Sie Einträge von anderen Personen anzeigen und, falls verfügbar, eine Seite aus einer Datei erstellen.',
-        'Explains how to show items added by others and how to create a Page from a file when the shortcut is available.',
+        'Erklärt, wie Sie Einträge von anderen Personen anzeigen und was Sie in Ihrem Portfolio erstellen können.',
+        'Explains how to show items added by others and what you can create in My Portfolio.',
     ],
     'sharedcategoryitemstour_title' => [
         'Einträge von anderen Personen',
         'Items added by others',
     ],
-    'portfolio_upload_tour_open_menu' => [
-        'Klicken Sie auf <strong>+ Erstellen</strong>, um die Upload-Option zu sehen.',
-        'Click <strong>+ Create</strong> to see the file upload shortcut.',
+    'portfolio_create_tour_open_menu' => [
+        'Klicken Sie auf <strong>„{$a}“</strong>, um die verfügbaren Optionen zu sehen.',
+        'Click <strong>“{$a}”</strong> to see what you can create.',
     ],
-    'portfolio_upload_tour_content' => [
-        'Wählen Sie in diesem Menü <strong>Datei hochladen</strong>. Nach dem Hochladen öffnet sich der Seiteneditor mit der Datei und einem vorausgefüllten Titel. Sie können den Titel vor dem Speichern ändern.',
-        'Choose <strong>Upload a file</strong> in this menu. After you upload, the Page editor opens with the file attached and the title filled in. You can edit the title before saving.',
+    'portfolio_create_tour_options' => [
+        'Was Sie erstellen können',
+        'What you can create',
+    ],
+    'portfolio_create_tour_page' => [
+        'Beginnen Sie mit einer leeren Seite für Texte, Links und Dateien.',
+        'Start a blank Page for text, links and files.',
+    ],
+    'portfolio_create_tour_upload' => [
+        'Erstellen Sie eine Seite mit der hochgeladenen Datei. Der Dateiname wird als Seitentitel übernommen und kann geändert werden.',
+        'Start a Page with the uploaded file attached and its filename as the editable Page title.',
+    ],
+    'portfolio_create_tour_category' => [
+        'Ordnen Sie zusammengehörige Seiten und Sammelmappen in Ihrem Portfolio.',
+        'Group related Pages and Collections in your Portfolio.',
+    ],
+    'portfolio_create_tour_collection' => [
+        'Stellen Sie mehrere Seiten zu einer Präsentation zusammen, die Sie teilen können.',
+        'Put several Pages together into a presentation you can share.',
     ],
     'layout_mode_folder' => [
         'Hierarchisch',
@@ -4299,16 +4315,16 @@ return [
         'Upload a document',
     ],
     'uploadtour_title_content' => [
-        'Wählen Sie unter Inhalt + und dann Datei. Laden Sie Ihre Datei hoch und wählen Sie Hinzufügen. Speichern Sie anschließend die Seite.',
-        'In Content, choose +, then File. Upload your file and choose Add. Save the page to keep your changes.',
+        'Klicken Sie unter <strong>„Inhalt“</strong> auf <strong>„+“</strong> und wählen Sie <strong>„Datei“</strong>. Laden Sie Ihre Datei hoch und klicken Sie auf <strong>„Hinzufügen“</strong>. Wählen Sie zum Schluss <strong>„Speichern“</strong>.',
+        'In <strong>“Content”</strong>, click <strong>“+”</strong> and choose <strong>“File”</strong>. Upload your file, click <strong>“Add”</strong>, then choose <strong>“Save and close”</strong> to keep the Page and its content.',
     ],
     'uploadtour_save_title' => [
         'Ihre Seite speichern',
         'Save your page',
     ],
     'uploadtour_save_content' => [
-        'Geben Sie Ihrer Seite einen Titel und wählen Sie Speichern. Damit speichern Sie die Seite und ihre Inhalte. Abbrechen verwirft Ihre ungespeicherten Änderungen.',
-        'Give your page a title, then choose Save and close to save the page and its content. Cancel discards unsaved changes.',
+        'Geben Sie Ihrer Seite einen Titel und wählen Sie <strong>„Speichern“</strong>. Damit speichern Sie die Seite und ihre Inhalte. <strong>„Abbrechen“</strong> verwirft Ihre ungespeicherten Änderungen.',
+        'Give your Page a title, then choose <strong>“Save and close”</strong> to save the Page and its content. <strong>“Cancel”</strong> discards unsaved changes.',
     ],
     'uploadtour_content_name' => [
         'Exaport: Dokumente unter Inhalt hinzufügen',
@@ -4323,16 +4339,16 @@ return [
         'Add content to your page',
     ],
     'uploadtour_content_content' => [
-        'Unter Inhalt fügen Sie Dokumente, Texte und Links hinzu. Änderungen werden erst mit der Seite gespeichert. Abbrechen in diesem Formular verwirft ungespeicherte Änderungen.',
-        'Use Content for documents, text and links. Changes are saved only when you save the page. Cancel on this form discards unsaved changes.',
+        'Unter <strong>„Inhalt“</strong> fügen Sie Dokumente, Texte und Links hinzu. Änderungen werden erst mit der Seite gespeichert. <strong>„Abbrechen“</strong> in diesem Formular verwirft ungespeicherte Änderungen.',
+        'Use <strong>“Content”</strong> for documents, text and links. Changes are saved only when you save the page. <strong>“Cancel”</strong> on this form discards unsaved changes.',
     ],
     'uploadtour_file_title' => [
         'Ein Dokument hochladen',
         'Upload a document',
     ],
     'uploadtour_file_content' => [
-        'Wählen Sie + und anschließend Datei. Laden Sie Ihr Dokument hoch und wählen Sie Übernehmen, um zu diesem Formular zurückzukehren. Speichern und schließen speichert die Seite und ihre Inhalte.',
-        'Choose +, then File. Upload your document and choose Apply to return to this form. Choose Save and close to save the page and its content.',
+        'Wählen Sie <strong>„+“</strong> und anschließend <strong>„Datei“</strong>. Laden Sie Ihr Dokument hoch und wählen Sie <strong>„Übernehmen“</strong>, um zu diesem Formular zurückzukehren. <strong>„Speichern und schließen“</strong> speichert die Seite und ihre Inhalte.',
+        'Choose <strong>“+”</strong>, then <strong>“File”</strong>. Upload your document and choose <strong>“Apply”</strong> to return to this form. Choose <strong>“Save and close”</strong> to save the page and its content.',
     ],
     'itemeditorinvalid' => [
         'Einige Änderungen an der Seite fehlen oder sind ungültig. Ihre Änderungen wurden nicht gespeichert.',

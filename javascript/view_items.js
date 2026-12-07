@@ -25,6 +25,27 @@ function long_preview_hide(i) {
 }
 
 document.addEventListener('tool_usertours/stepRender', ({detail: {stepConfig}}) => {
+  if (stepConfig.body?.trim() === '<span class="exaport-create-tour-stock"></span>') {
+    const target = document.querySelector(stepConfig.target);
+    if (target?.id === 'exaport-create-button') {
+      stepConfig.body = target.dataset.tourHelp;
+    } else if (target?.id === 'exaport-create-menu') {
+      const options = document.createElement('ul');
+      options.className = 'mb-0';
+      for (const option of target.querySelectorAll('[data-tour-description]')) {
+        const label = document.createElement('q');
+        label.textContent = option.textContent.trim();
+        const name = document.createElement('strong');
+        name.append(label);
+        const entry = document.createElement('li');
+        entry.append(name, ' – ', option.dataset.tourDescription);
+        options.append(entry);
+      }
+      stepConfig.body = options.outerHTML;
+    }
+    return;
+  }
+
   if (stepConfig.target !== '#exaport-portfolio-help') {
     return;
   }
@@ -62,7 +83,21 @@ document.addEventListener('tool_usertours/stepRender', ({detail: {stepConfig}}) 
   stepConfig.body = description.outerHTML;
 });
 
+function keepExaportCreateMenuOpen(event) {
+  // Keep the options visible when Tab moves from the menu to the tour controls.
+  if (event.relatedTarget?.id === 'exaport-create-button' && !event.clickEvent &&
+      document.querySelector('#exaport-create-menu[data-flexitour="highlight"]') &&
+      document.activeElement?.closest('[data-flexitour="container"]')) {
+    event.preventDefault();
+  }
+}
+
+document.addEventListener('hide.bs.dropdown', keepExaportCreateMenuOpen);
+
 jQueryExaport(function ($) {
+  // Moodle 4.5 uses Bootstrap 4, which emits the hide event through Moodle's jQuery.
+  require(['jquery'], (moodleJQuery) => moodleJQuery(document).on('hide.bs.dropdown', keepExaportCreateMenuOpen));
+
   $(".excomdos_cont-type-mine .excomdos_tiletable.layout-folder .excomdos_tile:not(.excomdos_tile_fixed)").draggable({
     scroll: true, // Scroll when dragging.
     helper: "clone",

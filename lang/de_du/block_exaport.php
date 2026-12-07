@@ -64,8 +64,14 @@ $string['personalinformation_help'] = 'Der Block mit deinen persönlichen Daten 
 $string['cvinformation_help'] = 'Der Block mit deinen Lebenslaufdaten aus Exabis ePortfolio, wie: Ausbildung, Beschäftigung usw.<br><a href=\'{$a}\' target=\'_blank\' class=\'external-link\'>Lebenslauf anzeigen</a>';
 $string['items_help'] = 'Der Block mit deinen Seiten<br><a href=\'{$a}\' target=\'_blank\' class=\'external-link\'>Deine Seiten anzeigen</a>';
 $string['show_items_from_other_users'] = 'Einträge von anderen Nutzer/innen in deinen geteilten Kategorien anzeigen';
-$string['show_items_from_other_users_help'] = 'Aktiviere dieses Kästchen, um Einträge zu sehen, die andere Personen zu deinen geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von deinen Kursleitenden. Ist das Kästchen deaktiviert, zeigt dein Portfolio nur deine eigenen Einträge. Deine Auswahl wird gespeichert.';
-$string['sharedcategoryitemstour_description'] = 'Erklärt, wie du Einträge anzeigst, die andere Personen zu deinen geteilten Kategorien hinzugefügt haben.';
+$string['show_items_from_other_users_help'] = 'Aktiviere <strong>„Einträge von anderen Nutzer/innen in deinen geteilten Kategorien anzeigen“</strong>, um Einträge zu sehen, die andere Personen zu deinen geteilten Kategorien hinzugefügt haben, zum Beispiel Dokumente von deinen Kursleitenden. Ist das Kästchen deaktiviert, zeigt dein Portfolio nur deine eigenen Einträge. Deine Auswahl wird gespeichert.';
+$string['sharedcategoryitemstour_description'] = 'Erklärt, wie du Einträge von anderen Personen anzeigst und was du in deinem Portfolio erstellen kannst.';
+$string['portfolio_create_tour_open_menu'] = 'Klicke auf <strong>„{$a}“</strong>, um die verfügbaren Optionen zu sehen.';
+$string['portfolio_create_tour_options'] = 'Was du erstellen kannst';
+$string['portfolio_create_tour_page'] = 'Beginne mit einer leeren Seite für Texte, Links und Dateien.';
+$string['portfolio_create_tour_upload'] = 'Erstelle eine Seite mit der hochgeladenen Datei. Der Dateiname wird als Seitentitel übernommen und kann geändert werden.';
+$string['portfolio_create_tour_category'] = 'Ordne zusammengehörige Seiten und Sammelmappen in deinem Portfolio.';
+$string['portfolio_create_tour_collection'] = 'Stelle mehrere Seiten zu einer Präsentation zusammen, die du teilen kannst.';
 $string['desp_categories'] = '
     Erzählungen, Rollenspielszenen, Gedichte, Collagen
     Lebenslauf
@@ -258,12 +264,12 @@ $string['linkedcontentnotice'] = 'Wähle die anzuzeigenden Informationen. Änder
 $string['linkedcontentselectionrequired'] = 'Wähle mindestens ein verfügbares Feld, einen Lebenslauf-Eintrag oder ein erworbenes Badge.';
 $string['linkedcontentmissing'] = 'Die ausgewählten Informationen sind nicht mehr verfügbar. Bearbeite diesen Inhaltsblock, um die Auswahl zu aktualisieren.';
 $string['uploadtour_create_description'] = 'Erklärt, wo du Dokumente hochlädst und wie du eine Portfolio-Seite mit ihren Inhalten speicherst.';
-$string['uploadtour_title_content'] = 'Wähle unter Inhalt + und dann Datei. Lade deine Datei hoch und wähle Hinzufügen. Speichere anschließend die Seite.';
+$string['uploadtour_title_content'] = 'Klicke unter <strong>„Inhalt“</strong> auf <strong>„+“</strong> und wähle <strong>„Datei“</strong>. Lade deine Datei hoch und klicke auf <strong>„Hinzufügen“</strong>. Wähle zum Schluss <strong>„Speichern“</strong>.';
 $string['uploadtour_save_title'] = 'Deine Seite speichern';
-$string['uploadtour_save_content'] = 'Gib deiner Seite einen Titel und wähle Speichern. Damit speicherst du die Seite und ihre Inhalte. Abbrechen verwirft deine ungespeicherten Änderungen.';
+$string['uploadtour_save_content'] = 'Gib deiner Seite einen Titel und wähle <strong>„Speichern“</strong>. Damit speicherst du die Seite und ihre Inhalte. <strong>„Abbrechen“</strong> verwirft deine ungespeicherten Änderungen.';
 $string['uploadtour_content_title'] = 'Inhalte zu deiner Seite hinzufügen';
-$string['uploadtour_content_content'] = 'Unter Inhalt fügst du Dokumente, Texte und Links hinzu. Änderungen werden erst mit der Seite gespeichert. Abbrechen in diesem Formular verwirft ungespeicherte Änderungen.';
-$string['uploadtour_file_content'] = 'Wähle + und anschließend Datei. Lade dein Dokument hoch und wähle Übernehmen, um zu diesem Formular zurückzukehren. Speichern und schließen speichert die Seite und ihre Inhalte.';
+$string['uploadtour_content_content'] = 'Unter <strong>„Inhalt“</strong> fügst du Dokumente, Texte und Links hinzu. Änderungen werden erst mit der Seite gespeichert. <strong>„Abbrechen“</strong> in diesem Formular verwirft ungespeicherte Änderungen.';
+$string['uploadtour_file_content'] = 'Wähle <strong>„+“</strong> und anschließend <strong>„Datei“</strong>. Lade dein Dokument hoch und wähle <strong>„Übernehmen“</strong>, um zu diesem Formular zurückzukehren. <strong>„Speichern und schließen“</strong> speichert die Seite und ihre Inhalte.';
 $string['itemeditorinvalid'] = 'Einige Änderungen an der Seite fehlen oder sind ungültig. Deine Änderungen wurden nicht gespeichert.';
 $string['itemeditorlocked'] = 'Diese Seite kann nicht mehr bearbeitet werden. Deine noch nicht gespeicherten Änderungen werden unten angezeigt; es wurde jedoch nichts gespeichert.';
 $string['itemeditorpendinghint_help'] = 'Speichere abschließend die Seite. Abbrechen verwirft ungespeicherte Änderungen.';

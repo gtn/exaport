@@ -14,13 +14,6 @@ export const init = (args, title, continueLabel) => {
     }
 
     const createButton = trigger.closest('.dropdown-menu')?.previousElementSibling;
-    createButton?.addEventListener('hide.bs.dropdown', event => {
-        // Keep the menu open when Tab moves focus to the tour controls.
-        if (!event.clickEvent && trigger.dataset.flexitour === 'highlight' &&
-                document.activeElement?.closest('[data-flexitour="container"]')) {
-            event.preventDefault();
-        }
-    });
 
     trigger.addEventListener('click', () => {
         const modalForm = new ModalForm({

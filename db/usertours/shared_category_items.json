@@ -27,19 +27,19 @@
     },
     {
       "title": "create,moodle",
-      "content": "portfolio_upload_tour_open_menu,block_exaport",
+      "content": "<span class=\"exaport-create-tour-stock\"></span>",
       "contentformat": 1,
       "targettype": 0,
-      "targetvalue": "#exaport #exaport-create-with-upload",
+      "targetvalue": "#exaport-create-button",
       "sortorder": 2,
       "configdata": "{\"reflex\":true}"
     },
     {
-      "title": "upload_a_file,block_exaport",
-      "content": "portfolio_upload_tour_content,block_exaport",
+      "title": "portfolio_create_tour_options,block_exaport",
+      "content": "<span class=\"exaport-create-tour-stock\"></span>",
       "contentformat": 1,
       "targettype": 0,
-      "targetvalue": "#exaport [data-action=\"exaport-create-page-from-file\"]",
+      "targetvalue": "#exaport-create-menu",
       "sortorder": 3,
       "configdata": "{\"reflex\":true}"
     }

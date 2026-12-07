@@ -595,11 +595,18 @@ $string['saveitem'] = 'Sauvegarder';
 
 // Document-upload User tours.
 $string['uploadtour_create_name'] = 'Exaport : Ajouter un document';
+$string['sharedcategoryitemstour_description'] = 'Explique comment afficher les éléments ajoutés par d’autres personnes et ce que vous pouvez créer dans votre portfolio.';
+$string['portfolio_create_tour_open_menu'] = 'Cliquez sur <strong>« {$a} »</strong> pour voir ce que vous pouvez créer.';
+$string['portfolio_create_tour_options'] = 'Ce que vous pouvez créer';
+$string['portfolio_create_tour_page'] = 'Commencez par un objet vide pouvant contenir du texte, des liens et des fichiers.';
+$string['portfolio_create_tour_upload'] = 'Créez un objet avec le fichier téléversé en pièce jointe. Vous pouvez modifier le titre proposé à partir du nom du fichier.';
+$string['portfolio_create_tour_category'] = 'Regroupez les objets et collections associés dans votre portfolio.';
+$string['portfolio_create_tour_collection'] = 'Réunissez plusieurs objets dans une présentation que vous pouvez partager.';
 $string['uploadtour_create_description'] = 'Explique où ajouter des documents et comment enregistrer un artefact et son contenu.';
 $string['uploadtour_title_title'] = 'Ajouter un document';
-$string['uploadtour_title_content'] = 'Dans Contenu, cliquez sur +, puis sur Fichier. Ajoutez votre document et cliquez sur Ajouter. Sauvegardez ensuite l’artefact.';
+$string['uploadtour_title_content'] = 'Dans <strong>« Contenu »</strong>, cliquez sur <strong>« + »</strong>, puis sur <strong>« Fichier »</strong>. Ajoutez votre document et cliquez sur <strong>« Ajouter »</strong>. Cliquez ensuite sur <strong>« Sauvegarder »</strong>.';
 $string['uploadtour_save_title'] = 'Sauvegarder votre artefact';
-$string['uploadtour_save_content'] = 'Renseignez le champ Titre, puis cliquez sur Sauvegarder pour enregistrer l\'artefact et son contenu. Cliquez sur Annuler pour quitter ce formulaire sans enregistrer vos modifications.';
+$string['uploadtour_save_content'] = 'Renseignez le champ <strong>« Titre »</strong>, puis cliquez sur <strong>« Sauvegarder »</strong> pour enregistrer l’artefact et son contenu. Cliquez sur <strong>« Annuler »</strong> pour quitter ce formulaire sans enregistrer vos modifications.';
 
 // Pending content actions and saving help.
 $string['itemeditorcontentlabel'] = 'Ajoutez ici le contenu principal';

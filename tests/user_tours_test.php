@@ -5,7 +5,6 @@
 namespace block_exaport;
 
 use block_exaport\local\user_tours;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -49,7 +48,7 @@ final class user_tours_test extends \advanced_testcase {
         return \tool_usertours\manager::import_tour_from_json(json_encode($definition));
     }
 
-    /** Model either released separate guide without retaining obsolete deployment JSON. */
+    /** Model an earlier registered guide without retaining obsolete deployment JSON. */
     private function legacy_guide(string $identity, int $revision): \tool_usertours\tour {
         $guide = $this->custom_guide(['block_exaport_tour' => $identity, 'block_exaport_tour_version' => $revision]);
         return $guide->set_config('majorupdatetime', time() - 60)->persist();
@@ -70,8 +69,8 @@ final class user_tours_test extends \advanced_testcase {
             $this->assertTrue($guide->is_enabled());
             $this->assertSame(1, $guide->get_config('showtourwhen', 1));
         }
-        $this->assertSame(1, $first['item-content']->get_config('block_exaport_tour_version'));
-        $this->assertSame(6, $first['shared-category-items']->get_config('block_exaport_tour_version'));
+        $this->assertSame(2, $first['item-content']->get_config('block_exaport_tour_version'));
+        $this->assertSame(7, $first['shared-category-items']->get_config('block_exaport_tour_version'));
 
         $registered = $DB->get_records('tool_usertours_tours');
         $steps = $DB->get_records('tool_usertours_steps');
@@ -128,180 +127,43 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertFalse($guide->should_show_for_user());
     }
 
-    /** Existing guide revisions that must keep their native tour identity. */
-    public static function portfolio_intro_revisions(): array {
-        return [
-            'revision 3' => [3, 2026120202, null],
-            'revision 4 with stock intro' => [4, 2026120203, 'explaining,block_exaport'],
-            'revision 4 without intro' => [4, 2026120203, null],
-            'revision 5 with stock intro' => [5, 2026120204, 'explaining,block_exaport', (int)FORMAT_HTML, true],
-            'revision 5 with customized body' => [5, 2026120204, '<p>Site-specific portfolio introduction</p>'],
-            'revision 5 with a different format' => [5, 2026120204, 'explaining,block_exaport', (int)FORMAT_PLAIN],
-            'revision 5 with intro removed' => [5, 2026120204, null],
-        ];
-    }
-
-    /** @dataProvider portfolio_intro_revisions */
-    #[DataProvider('portfolio_intro_revisions')]
-    public function test_upgrade_updates_portfolio_intro_without_replaying_completed_tour(
-        int $revision,
-        int $oldversion,
-        ?string $legacybody,
-        ?int $contentformat = null,
-        bool $markstockintro = false
-    ): void {
+    public function test_upgrade_replays_the_two_revised_guides_and_preserves_custom_tours(): void {
         global $CFG, $DB;
 
         require_once(__DIR__ . '/../db/upgrade.php');
         require_once($CFG->libdir . '/upgradelib.php');
 
-        $definition = json_decode(file_get_contents(__DIR__ . '/../db/usertours/shared_category_items.json'));
-        if ($legacybody === null) {
-            array_shift($definition->steps);
-        } else {
-            $intro = $definition->steps[0];
-            $intro->content = $legacybody;
-            $intro->contentformat = $contentformat ?? (int)FORMAT_HTML;
-            $intro->configdata = '{"backdrop":false,"placement":"left"}';
-            if ($revision === 4) {
-                $intro->title = 'myportfolio,block_exaport';
-                $intro->targettype = \tool_usertours\target::TARGET_UNATTACHED;
-                $intro->targetvalue = '';
-            }
-        }
-        $guide = \tool_usertours\manager::import_tour_from_json(json_encode($definition));
-        $guide->set_config('block_exaport_tour_version', $revision)
-            ->set_config('majorupdatetime', time() - 60)
-            ->set_config('placement', 'left')
-            ->persist();
-        $tourid = $guide->get_id();
-        $steps = array_values($guide->get_steps());
-        $steps[$legacybody === null ? 0 : 1]->set_title('Site-specific sharing instructions')->persist();
-        $existingsteps = $DB->get_records('tool_usertours_steps', ['tourid' => $tourid], 'sortorder ASC');
-        $existingtour = $DB->get_record('tool_usertours_tours', ['id' => $tourid]);
-
-        $completed = $this->getDataGenerator()->create_user();
-        $requested = $this->getDataGenerator()->create_user();
-        $this->setUser($completed);
-        $guide->mark_user_completed();
-        $this->assertFalse($guide->should_show_for_user());
-        $this->setUser($requested);
-        $guide->mark_user_completed();
-        $guide->request_user_reset();
-        $this->assertTrue($guide->should_show_for_user());
-        $prefnames = [
-            \tool_usertours\tour::TOUR_LAST_COMPLETED_BY_USER . $tourid,
-            \tool_usertours\tour::TOUR_REQUESTED_BY_USER . $tourid,
+        $old = [
+            'item-content' => $this->legacy_guide('item-content', 1),
+            'shared-category-items' => $this->legacy_guide('shared-category-items', 6),
         ];
-        $preferences = $DB->get_records_list('user_preferences', 'name', $prefnames);
-
-        $this->setAdminUser();
-        set_config('usertourssignature', 'before-stock-portfolio-intro', 'block_exaport');
-        set_config('version', $oldversion, 'block_exaport');
-        $this->assertTrue(xmldb_block_exaport_upgrade($oldversion));
-        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
-        $this->runAdhocTasks(task\register_user_tours::class);
-
-        $guide = $this->guides()['shared-category-items'];
-        $this->assertSame($tourid, $guide->get_id());
-        $config = json_decode($existingtour->configdata);
-        $config->block_exaport_tour_version = 6;
-        $existingtour->configdata = json_encode($config);
-        $this->assertEquals($existingtour, $DB->get_record('tool_usertours_tours', ['id' => $tourid]));
-        $this->assertEquals($preferences, $DB->get_records_list('user_preferences', 'name', $prefnames));
-
-        $steps = $DB->get_records('tool_usertours_steps', ['tourid' => $tourid], 'sortorder ASC');
-        if ($revision === 5) {
-            if ($markstockintro) {
-                reset($existingsteps)->content = self::STOCK_INTRO_CONTENT;
-            }
-            $this->assertEquals($existingsteps, $steps);
-        } else {
-            $intro = array_shift($steps);
-            $this->assertSame('aboutmyportfolio,block_exaport', $intro->title);
-            $this->assertSame(self::STOCK_INTRO_CONTENT, $intro->content);
-            $this->assertSame(\tool_usertours\target::TARGET_SELECTOR, (int)$intro->targettype);
-            $this->assertSame('#exaport-portfolio-help', $intro->targetvalue);
-            $introconfig = json_decode($intro->configdata, true);
-            $this->assertSame('right', $introconfig['placement']);
-            if ($legacybody !== null) {
-                $existingintro = array_shift($existingsteps);
-                $this->assertSame($existingintro->id, $intro->id);
-                $this->assertFalse($introconfig['backdrop']);
-            } else {
-                foreach ($existingsteps as $step) {
-                    $step->sortorder++;
-                }
-            }
-            $this->assertEquals(array_values($existingsteps), array_values($steps));
-        }
-        $this->setUser($completed);
-        $this->assertFalse($guide->should_show_for_user());
-        $this->setUser($requested);
-        $this->assertTrue($guide->should_show_for_user());
-
-        $before = $guide->get_steps();
-        unset_config('usertourssignature', 'block_exaport');
-        user_tours::register();
-        $this->assertEquals(array_keys($before), array_keys($this->guides()['shared-category-items']->get_steps()));
-    }
-
-    public function test_upgrade_replaces_only_the_portfolio_guide_and_resets_its_users(): void {
-        global $CFG, $DB;
-
-        require_once(__DIR__ . '/../db/upgrade.php');
-        require_once($CFG->libdir . '/upgradelib.php');
-
         $custom = $this->custom_guide();
         $custom->set_config('majorupdatetime', time() - 60)->persist();
-        user_tours::register();
-        $guides = $this->guides();
-        $outdated = $guides['shared-category-items'];
-        $outdated->set_config('majorupdatetime', time() - 60)->persist();
-        $editor = $guides['item-content'];
-        $editor->set_config('majorupdatetime', time() - 60)->persist();
-        $users = [$this->getDataGenerator()->create_user(), $this->getDataGenerator()->create_user()];
-        foreach ($users as $user) {
-            $this->setUser($user);
-            $outdated->mark_user_completed();
-            $editor->mark_user_completed();
-            $custom->mark_user_completed();
+        $learner = $this->getDataGenerator()->create_user();
+        $this->setUser($learner);
+        foreach (array_merge($old, [$custom]) as $guide) {
+            $guide->mark_user_completed();
+            $this->assertFalse($guide->should_show_for_user());
         }
-        $outdated->set_config('block_exaport_tour_version', 2);
-        $outdated->set_pathmatch('/outdated/page.php')->set_enabled(false)->persist();
-        $customrecord = $DB->get_record('tool_usertours_tours', ['id' => $custom->get_id()]);
-        $customkey = \tool_usertours\tour::TOUR_LAST_COMPLETED_BY_USER . $custom->get_id();
-        $completions = $DB->get_records('user_preferences', ['name' => $customkey]);
-        set_config('usertourssignature', 'earlier-release', 'block_exaport');
-        set_config('version', 2026120200, 'block_exaport');
-        $this->assertTrue(xmldb_block_exaport_upgrade(2026120200));
-        $this->assertSame($outdated->get_id(), $this->guides()['shared-category-items']->get_id());
-        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
 
+        $this->setAdminUser();
+        set_config('version', 2026120400, 'block_exaport');
+        $this->assertTrue(xmldb_block_exaport_upgrade(2026120400));
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
+
+        $this->setUser($learner);
         $guides = $this->guides();
-        $replacement = $guides['shared-category-items'];
-        $this->assertNotSame($outdated->get_id(), $replacement->get_id());
-        $this->assertFalse($DB->record_exists('tool_usertours_tours', ['id' => $outdated->get_id()]));
-        $this->assertFalse($DB->record_exists('tool_usertours_steps', ['tourid' => $outdated->get_id()]));
-        $this->assertFalse($DB->record_exists('user_preferences', [
-            'name' => \tool_usertours\tour::TOUR_LAST_COMPLETED_BY_USER . $outdated->get_id(),
-        ]));
-        $definition = json_decode(file_get_contents(__DIR__ . '/../db/usertours/shared_category_items.json'));
-        $this->assertSame($definition->pathmatch, $replacement->get_pathmatch());
-        $this->assertTrue($replacement->is_enabled());
-        $this->assertSame(6, $replacement->get_config('block_exaport_tour_version'));
-        $steps = $replacement->get_steps();
-        $this->assertSame($definition->steps[0]->content, reset($steps)->get_content());
-        $this->assertSame($editor->get_id(), $guides['item-content']->get_id());
-        $this->assertEquals($customrecord, $DB->get_record('tool_usertours_tours', ['id' => $custom->get_id()]));
-        $this->assertEquals($completions, $DB->get_records('user_preferences', ['name' => $customkey]));
-        foreach ($users as $user) {
-            $this->setUser($user);
-            $this->assertTrue($replacement->should_show_for_user());
-            $this->assertFalse($guides['item-content']->should_show_for_user());
-            $this->assertFalse($custom->should_show_for_user());
+        foreach ($old as $identity => $previous) {
+            $this->assertNotSame($previous->get_id(), $guides[$identity]->get_id());
+            $this->assertTrue($guides[$identity]->should_show_for_user());
+            $this->assertFalse($DB->record_exists('tool_usertours_tours', ['id' => $previous->get_id()]));
+            $this->assertFalse($DB->record_exists('user_preferences', [
+                'name' => \tool_usertours\tour::TOUR_LAST_COMPLETED_BY_USER . $previous->get_id(),
+            ]));
         }
+        $this->assertTrue($DB->record_exists('tool_usertours_tours', ['id' => $custom->get_id()]));
+        $this->assertFalse($custom->should_show_for_user());
     }
 
     public function test_newer_installed_revision_is_not_downgraded(): void {
@@ -350,7 +212,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->runAdhocTasks(task\register_user_tours::class);
         $this->assertEqualsCanonicalizing(['item-content', 'shared-category-items'], array_keys($this->guides()));
         $updated = $this->guides()['item-content'];
-        $this->assertSame(1, $updated->get_config('block_exaport_tour_version'));
+        $this->assertSame(2, $updated->get_config('block_exaport_tour_version'));
         foreach ($old as $guide) {
             $this->assertFalse($DB->record_exists('tool_usertours_tours', ['id' => $guide->get_id()]));
             $this->assertFalse($DB->record_exists('tool_usertours_steps', ['tourid' => $guide->get_id()]));
@@ -421,7 +283,7 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
         $this->assertCount(2, $this->guides());
-        $this->assertSame('2026120205', get_config('block_exaport', 'version'));
+        $this->assertSame('2026120401', get_config('block_exaport', 'version'));
     }
 
     public function test_queued_registration_task_is_idempotent(): void {
@@ -512,7 +374,7 @@ final class user_tours_test extends \advanced_testcase {
             $guide->get_filter_values('cssselector'));
     }
 
-    public function test_portfolio_guide_points_to_the_checkbox_and_optional_upload(): void {
+    public function test_portfolio_guide_points_to_the_checkbox_and_create_menu(): void {
         user_tours::register();
         $guide = $this->guides()['shared-category-items'];
         $matches = \tool_usertours\cache::get_matching_tourdata(new \moodle_url('/blocks/exaport/view_items.php', ['courseid' => 7]));
@@ -534,15 +396,15 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertSame($selector, $step->get_targetvalue());
         $this->assertSame('show_items_from_other_users_help,block_exaport', $step->get_content());
         $create = next($steps);
-        $this->assertSame('#exaport #exaport-create-with-upload', $create->get_targetvalue());
-        $this->assertSame('portfolio_upload_tour_open_menu,block_exaport', $create->get_content());
+        $this->assertSame('#exaport-create-button', $create->get_targetvalue());
+        $this->assertSame('<span class="exaport-create-tour-stock"></span>', $create->get_content());
         $this->assertTrue($create->get_config('reflex'));
         $this->assertFalse($create->get_config('orphan'));
-        $upload = next($steps);
-        $this->assertSame('#exaport [data-action="exaport-create-page-from-file"]', $upload->get_targetvalue());
-        $this->assertSame('portfolio_upload_tour_content,block_exaport', $upload->get_content());
-        $this->assertTrue($upload->get_config('reflex'));
-        $this->assertFalse($upload->get_config('orphan'));
+        $options = next($steps);
+        $this->assertSame('#exaport-create-menu', $options->get_targetvalue());
+        $this->assertSame($create->get_content(), $options->get_content());
+        $this->assertTrue($options->get_config('reflex'));
+        $this->assertFalse($options->get_config('orphan'));
     }
 
     public function test_uninstall_removes_only_exaport_guides(): void {
@@ -704,8 +566,8 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertNotSame('earlier-release', get_config('block_exaport', 'usertourssignature'));
         $guides = $this->guides();
         $this->assertCount(2, $guides);
-        $this->assertSame(1, $guides['item-content']->get_config('block_exaport_tour_version'));
-        $this->assertSame(6, $guides['shared-category-items']->get_config('block_exaport_tour_version'));
+        $this->assertSame(2, $guides['item-content']->get_config('block_exaport_tour_version'));
+        $this->assertSame(7, $guides['shared-category-items']->get_config('block_exaport_tour_version'));
     }
 
     public function test_completed_signature_skips_database_work_with_warm_configuration_cache(): void {

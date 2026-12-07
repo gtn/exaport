@@ -1,3 +1,11 @@
+### v5.2 (2026120700) ###
+* Added optional PDF export from My Portfolio and shared Categories, with a preview and a single merged download.
+* Added an optional Upload a file shortcut that starts a Page with its title and attachment filled in. Updated the My Portfolio help and tour.
+* Added site-wide Category template distribution for eligible students, with a preview and background processing.
+* Added admin controls to hide Short description in the Page editor and enforce the default Portfolio layouts.
+* Improved My Portfolio sorting and Category filtering, added Category badges in Details, and identified Pages contributed by other users. Added sortable columns in My shares.
+* Displayed legacy file, link, and note entries as Pages and sped up shared portfolio lookups.
+
 ### v5.2 (2026112600) ###
 * Improve filtering and sorting in the sharing overviews. Add "My Students" and "Category copying" to "Shared with Me".
 * Keep shared Category links working when the legacy tab is hidden and limit browsing and copying to the authorized tree.

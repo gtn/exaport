@@ -701,6 +701,27 @@ if ($ownportfolio && $layout === 'folder') {
     }
     echo '</select>';
     echo '</div>';
+    $editfilterstate = '';
+    if ($ownportfolio && !$wstoken) {
+        $editfilterstate = 'category_edit_' . $USER->id . '_' . $COURSE->id;
+        if ($filtercategories) {
+            $editcategorylabel = get_string('edit_category', 'block_exaport');
+            echo html_writer::tag('button', s($editcategorylabel) . '…', [
+                'id' => 'exaport-edit-category',
+                'type' => 'button',
+                'class' => 'btn btn-outline-secondary',
+                'disabled' => 'disabled',
+            ]);
+            $editurl = new moodle_url('/blocks/exaport/category.php', [
+                'courseid' => $COURSE->id,
+                'action' => 'edit',
+                'back' => 'flat',
+            ]);
+            $PAGE->requires->js_call_amd('block_exaport/edit_category_picker', 'init', [
+                $editurl->out(false), $editcategorylabel, $editfilterstate,
+            ]);
+        }
+    }
     // Create button (pushed to right).
     echo $ownportfolio ? '<div class="exaport-portfolio-create">' : '<div class="ms-auto">';
     block_exaport_print_create_button($courseid, $categoryid, $type);
@@ -742,7 +763,8 @@ if ($ownportfolio && $layout === 'folder') {
     }
 
     // Load AMD module for filtering.
-    block_exaport_require_filter_js($categorychildrenmap, $categoryid);
+    $resumefilterstate = optional_param('categoryedit', false, PARAM_BOOL) ? $editfilterstate : '';
+    block_exaport_require_filter_js($categorychildrenmap, $categoryid, $resumefilterstate);
 } else if (($type === 'extern_category') && $layout == 'flat') {
     // External flat filter bar: search + category dropdown + sort + subcategory filtering.
     // $categories is already restricted to the shared subtree, so every option here is a shared

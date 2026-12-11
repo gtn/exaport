@@ -790,9 +790,12 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
      * Try to restore filter state from sessionStorage (saved before a page reload).
      * Clears the stored state after restoration so it doesn't persist across
      * manual navigations.
+     *
+     * @param {string} [scope] Scope for state saved before visiting another page.
+     * @return {boolean} Whether a filter was restored.
      */
-    function restoreFilterStateFromSession() {
-        var state = Prefs.restoreFilterStateFromSession();
+    function restoreFilterStateFromSession(scope) {
+        var state = Prefs.restoreFilterStateFromSession(scope);
         if (!state) {
             return false;
         }
@@ -808,6 +811,15 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
         // Restore sort.
         if (hasSortOption(state.sort)) {
             sortSelect.value = state.sort;
+            restored = true;
+        }
+
+        if (entryTypeSelect && Array.from(entryTypeSelect.options).some(option => option.value === state.entrytype)) {
+            entryTypeSelect.value = state.entrytype;
+            restored = true;
+        }
+        if (subcategoriesCheckbox && typeof state.subcategories === 'boolean') {
+            subcategoriesCheckbox.checked = state.subcategories;
             restored = true;
         }
 
@@ -839,8 +851,9 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
          * @param {string} searchCategoryString The translated "Search Category..." placeholder.
          * @param {Object} childrenMap Map of parent category ID to array of child category IDs.
          * @param {number} preSelectedCategoryId Optional pre-selected category ID to add as chip on load.
+         * @param {string} [filterStateScope] Scope of the filter state to restore.
          */
-        init: function(clearCategoryString, searchCategoryString, childrenMap, preSelectedCategoryId) {
+        init: function(clearCategoryString, searchCategoryString, childrenMap, preSelectedCategoryId, filterStateScope) {
             clearCategoryLabel = clearCategoryString || clearCategoryLabel;
             searchCategoryLabel = searchCategoryString || searchCategoryLabel;
             categoryChildrenMap = childrenMap || {};
@@ -864,7 +877,13 @@ define(['block_exaport/prefs', 'block_exaport/category_select'], function(Prefs,
             if (shareFilters) {
                 initShareFilters();
             } else {
-                restoredFromSession = restoreFilterStateFromSession();
+                restoredFromSession = restoreFilterStateFromSession(filterStateScope);
+                if (filterStateScope) {
+                    // Later filter reloads use the ordinary state, even on a page reached from the editor.
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('categoryedit');
+                    window.history.replaceState(null, '', url);
+                }
             }
 
             // Bind text search input event.

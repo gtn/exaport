@@ -270,13 +270,22 @@ class simplehtml_form extends block_exaport_moodleform {
 
 // Instantiate simplehtml_form.
 $mform = new simplehtml_form(null, null, 'post', '', ['id' => 'categoryform']);
+$back = optional_param('back', '', PARAM_TEXT);
+// A Flat return has no category ID so it can restore the full filter selection, including no selection.
+$flatreturn = $back === 'flat' ? new moodle_url('/blocks/exaport/view_items.php', [
+    'courseid' => $courseid,
+    'layout' => 'flat',
+    'categoryedit' => 1,
+]) : null;
 
 // Form processing and displaying is done here.
 if ($mform->is_cancelled()) {
-    $same = optional_param('back', '', PARAM_TEXT);
     $id = optional_param('id', 0, PARAM_INT);
     $pid = optional_param('pid', 0, PARAM_INT);
-    redirect('view_items.php?courseid=' . $courseid . '&categoryid=' . ($same == 'same' ? $id : $pid));
+    redirect($flatreturn ?? new moodle_url('/blocks/exaport/view_items.php', [
+        'courseid' => $courseid,
+        'categoryid' => $back === 'same' ? $id : $pid,
+    ]));
 } else if ($newentry = $mform->get_data()) {
     require_sesskey();
     block_exaport_require_loaded_share_selection(
@@ -400,16 +409,23 @@ if ($mform->is_cancelled()) {
 
     if (optional_param('share_to_other_users_submit', '', PARAM_RAW)) {
         // Search button pressed -> redirect to the shared search form, exactly like views_mod.php does.
-        redirect(new moodle_url('/blocks/exaport/share_user_search.php',
-            array('entitytype' => 'category', 'courseid' => $courseid, 'id' => $newentry->id,
-                'q' => optional_param('share_to_other_users_q', '', PARAM_RAW))));
+        $searchparams = [
+            'entitytype' => 'category',
+            'courseid' => $courseid,
+            'id' => $newentry->id,
+            'q' => optional_param('share_to_other_users_q', '', PARAM_RAW),
+        ];
+        if ($flatreturn) {
+            $searchparams['back'] = 'flat';
+        }
+        redirect(new moodle_url('/blocks/exaport/share_user_search.php', $searchparams));
     }
 
-    redirect('view_items.php?courseid=' . $courseid . '&categoryid=' .
-        ($newentry->back == 'same' ? $newentry->id : $newentry->pid));
+    redirect($flatreturn ?? new moodle_url('/blocks/exaport/view_items.php', [
+        'courseid' => $courseid,
+        'categoryid' => $back === 'same' ? $newentry->id : $newentry->pid,
+    ]));
 } else {
-    block_exaport_print_header("myportfolio");
-
     $category = null;
     if ($id = optional_param('id', 0, PARAM_INT)) {
         $category = $DB->get_record_sql('
@@ -419,14 +435,18 @@ if ($mform->is_cancelled()) {
         ', array($USER->id, $id));
     }
     if (!$category) {
+        if ($flatreturn) {
+            throw new \block_exaport\moodle_exception('category_not_found');
+        }
         $category = new stdClass;
     }
 
+    block_exaport_print_header("myportfolio");
     $category->courseid = $courseid;
     if (!isset($category->id)) {
         $category->id = null;
     }
-    $category->back = optional_param('back', '', PARAM_TEXT);
+    $category->back = $back;
     if (!isset($category->id) || !$category->id) {
         $candidatepid = optional_param('pid', 0, PARAM_INT);
         $category->pid = \block_exaport\category_helper::initial_parent_id($candidatepid, $USER->id);

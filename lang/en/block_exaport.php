@@ -433,6 +433,7 @@ $string['portfolio_create_tour_collection'] = 'Put several Pages together into a
 $string['layout_mode_folder'] = 'Hierarchical';
 $string['layout_mode_flat'] = 'Flat';
 $string['searchcategory'] = 'Search Category...';
+$string['edit_category'] = 'Edit category';
 $string['add_view_entry'] = 'Collection';
 $string['filter_entry_type'] = 'Show';
 $string['filter_entry_type_all'] = 'All (pages & collections)';

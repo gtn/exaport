@@ -1,0 +1,14 @@
+{{!
+    @template block_exaport/edit_category_picker
+
+    Search and select one Category in the Flat Portfolio edit dialog.
+
+    Example context (json): {}
+}}
+<div class="mb-3">
+    <label for="exaport-edit-category-search">{{#str}}searchcategory, block_exaport{{/str}}</label>
+    <input type="search" class="form-control" id="exaport-edit-category-search" autocomplete="off">
+</div>
+<label for="exaport-edit-category-select">{{#str}}category, block_exaport{{/str}}</label>
+<select id="exaport-edit-category-select" class="form-control custom-select form-select" size="7"></select>
+<div class="text-muted mt-2" role="status" hidden>{{#str}}noresults{{/str}}</div>

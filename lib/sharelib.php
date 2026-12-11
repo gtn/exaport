@@ -1502,13 +1502,14 @@ namespace {
         $courseid = required_param('courseid', PARAM_INT);
         $id = required_param('id', PARAM_INT);
         $q = trim(optional_param('q', '', PARAM_TEXT));
+        $backparams = $entitytype === 'category' && optional_param('back', '', PARAM_TEXT) === 'flat' ? ['back' => 'flat'] : [];
 
         block_exaport_require_login($courseid);
 
         $context = context_system::instance();
         require_capability('block/exaport:shareintern', context_system::instance());
         $PAGE->set_url('/blocks/exaport/share_user_search.php',
-            ['courseid' => $courseid, 'entitytype' => $entitytype, 'id' => $id]);
+            ['courseid' => $courseid, 'entitytype' => $entitytype, 'id' => $id] + $backparams);
 
         if (!$course = $DB->get_record('course', ['id' => $courseid])) {
             throw new \block_exaport\moodle_exception('invalidcourseid');
@@ -1530,9 +1531,9 @@ namespace {
         }
 
         $backurl = new moodle_url($config->editpage,
-            ['courseid' => $courseid, 'id' => $id, 'sesskey' => sesskey()] + $config->editparams);
+            ['courseid' => $courseid, 'id' => $id, 'sesskey' => sesskey()] + $config->editparams + $backparams);
         $searchurl = new moodle_url('/blocks/exaport/share_user_search.php',
-            ['courseid' => $courseid, 'entitytype' => $entitytype, 'id' => $id, 'q' => $q, 'sesskey' => sesskey()]);
+            ['courseid' => $courseid, 'entitytype' => $entitytype, 'id' => $id, 'q' => $q, 'sesskey' => sesskey()] + $backparams);
         $backlink = '<a href="' . $backurl->out() . '">' . get_string('back') . '</a>';
 
         block_exaport_print_header($config->headeritem, $config->headersubitem);
@@ -1543,6 +1544,9 @@ namespace {
         echo '<input type="hidden" name="courseid" value="' . s($courseid) . '" />';
         echo '<input type="hidden" name="entitytype" value="' . s($entitytype) . '" />';
         echo '<input type="hidden" name="id" value="' . s($id) . '" />';
+        if ($backparams) {
+            echo '<input type="hidden" name="back" value="flat" />';
+        }
         echo '<input type="hidden" name="sesskey" value="' . sesskey() . '" />';
         echo '<input name="q" type="text" value="' . s($q) . '" />';
         echo '<input value="' . get_string('search') . '" type="submit" />';

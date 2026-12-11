@@ -23,33 +23,39 @@ define(['core/ajax'], function(Ajax) {
                     value: String(value)
                 }]
             }
-        }])[0];
+        }]);
     }
 
     /**
      * Store filter state in sessionStorage.
      *
      * @param {Object} state
+     * @param {string} [scope] Scope for state that should only be restored at a particular destination.
      */
-    function saveFilterStateToSession(state) {
+    function saveFilterStateToSession(state, scope = '') {
         if (state && Object.keys(state).length > 0) {
-            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            try {
+                sessionStorage.setItem(scope ? STORAGE_KEY + ':' + scope : STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // Navigation can still proceed when browser storage is unavailable.
+            }
         }
     }
 
     /**
      * Restore filter state from sessionStorage and remove it.
      *
+     * @param {string} [scope] Scope used when the transient state was saved.
      * @return {?Object}
      */
-    function restoreFilterStateFromSession() {
-        var saved = sessionStorage.getItem(STORAGE_KEY);
-        if (!saved) {
-            return null;
-        }
-        sessionStorage.removeItem(STORAGE_KEY);
-
+    function restoreFilterStateFromSession(scope = '') {
         try {
+            var key = scope ? STORAGE_KEY + ':' + scope : STORAGE_KEY;
+            var saved = sessionStorage.getItem(key);
+            if (!saved) {
+                return null;
+            }
+            sessionStorage.removeItem(key);
             return JSON.parse(saved);
         } catch (e) {
             return null;

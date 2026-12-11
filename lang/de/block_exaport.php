@@ -399,6 +399,7 @@ $string['portfolio_create_tour_collection'] = 'Stellen Sie mehrere Seiten zu ein
 $string['layout_mode_folder'] = 'Hierarchisch';
 $string['layout_mode_flat'] = 'Flach';
 $string['searchcategory'] = 'Kategorie suchen...';
+$string['edit_category'] = 'Kategorie bearbeiten';
 $string['add_view_entry'] = 'Sammelmappe';
 $string['filter_entry_type'] = 'Anzeigen';
 $string['filter_entry_type_all'] = 'Alle (Seiten & Sammelmappen)';

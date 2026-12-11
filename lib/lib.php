@@ -3678,14 +3678,16 @@ function block_exaport_get_comment_author_name($userid) {
  *
  * @param array $childrenmap Map of parent category id to array of child category ids.
  * @param int $preselectedcategoryid Optional pre-selected category id.
+ * @param string $filterstatescope Optional scope of the transient state to restore.
  */
-function block_exaport_require_filter_js($childrenmap = [], $preselectedcategoryid = 0) {
+function block_exaport_require_filter_js($childrenmap = [], $preselectedcategoryid = 0, string $filterstatescope = '') {
     global $PAGE;
     $PAGE->requires->js_call_amd('block_exaport/flat_filter', 'init', [
         get_string('clear_category_filter', 'block_exaport'),
         get_string('searchcategory', 'block_exaport'),
         $childrenmap,
         (int)$preselectedcategoryid,
+        $filterstatescope,
     ]);
 }
 

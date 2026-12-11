@@ -1614,6 +1614,10 @@ return [
         'Kategorie suchen...',
         'Search Category...',
     ],
+    'edit_category' => [
+        'Kategorie bearbeiten',
+        'Edit category',
+    ],
     'add_view_entry' => [
         'Sammelmappe',
         'Collection',

@@ -10,8 +10,10 @@ define(['block_exaport/prefs'], function(Prefs) {
     /**
      * Save current filter state to sessionStorage before a page reload.
      * This allows the flat_filter module to restore the state after the reload.
+     *
+     * @param {string} [scope] Scope for a return across multiple pages, such as the Category editor.
      */
-    function saveFilterStateToSession() {
+    function saveFilterStateToSession(scope) {
         var state = {};
 
         var searchInput = document.getElementById('exaport-search');
@@ -28,16 +30,25 @@ define(['block_exaport/prefs'], function(Prefs) {
             var categories = {};
             chips.forEach(function(chip) {
                 var catId = chip.getAttribute('data-cat-id');
-                var name = chip.textContent.replace('×', '').trim();
-                if (catId && name) {
-                    categories[catId] = name;
+                if (catId) {
+                    categories[catId] = true;
                 }
             });
             if (Object.keys(categories).length > 0) {
                 state.categories = categories;
             }
         }
-        Prefs.saveFilterStateToSession(state);
+        if (scope) {
+            var entryTypeSelect = document.getElementById('exaport-entrytype-select');
+            var subcategoriesCheckbox = document.getElementById('exaport-subcategories-checkbox');
+            if (entryTypeSelect) {
+                state.entrytype = entryTypeSelect.value;
+            }
+            if (subcategoriesCheckbox) {
+                state.subcategories = subcategoriesCheckbox.checked;
+            }
+        }
+        Prefs.saveFilterStateToSession(state, scope);
     }
 
     /**
@@ -100,6 +111,8 @@ define(['block_exaport/prefs'], function(Prefs) {
     }
 
     return {
+        saveFilterStateToSession: saveFilterStateToSession,
+
         /**
          * Initialise the view-items state module.
          *

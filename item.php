@@ -333,8 +333,19 @@ if ($editform->is_cancelled()) {
     if ($saved) {
         if (!empty($fromform->saveandnotify)) {
             // Use the Page and its shares after saving, including changes made in this submission.
-            $item = $DB->get_record('block_exaportitem', ['id' => $fromform->id], 'id, userid, name, courseid', MUST_EXIST);
-            if (!exaport_send_page_notifications($item)) {
+            try {
+                $item = $DB->get_record('block_exaportitem', ['id' => $fromform->id], 'id, userid, name', MUST_EXIST);
+                $notifications = exaport_send_page_notifications($item);
+            } catch (moodle_exception $exception) {
+                // A delivery error cannot undo a committed Page save.
+                error_log('Exabis ePortfolio Page notification failure: ' . $exception->errorcode);
+                $notifications = ['sent' => 0, 'failed' => 1];
+            }
+            if ($notifications['failed']) {
+                redirect($returnurl, get_string('page_notification_send_failed', 'block_exaport'),
+                    null, \core\output\notification::NOTIFY_WARNING);
+            }
+            if (!$notifications['sent']) {
                 redirect($returnurl, get_string('page_notification_no_recipients', 'block_exaport'),
                     null, \core\output\notification::NOTIFY_INFO);
             }

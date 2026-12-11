@@ -196,6 +196,7 @@ final class category_template_editor {
                     'type' => 'submit',
                     'class' => 'btn btn-sm ' . ($notify ? 'btn-warning' : 'btn-outline-warning'),
                     'aria-pressed' => $notify ? 'true' : 'false',
+                    'title' => get_string('template_notify_teachers_help', 'block_exaport'),
                 ];
                 if (!$isshared) {
                     $attributes['disabled'] = 'disabled';

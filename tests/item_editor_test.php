@@ -108,6 +108,12 @@ final class item_editor_test extends \advanced_testcase {
         $expired = $this->getDataGenerator()->create_user();
         $future = $this->getDataGenerator()->create_user();
         $groupmember = $this->getDataGenerator()->create_user();
+        $suspended = $this->getDataGenerator()->create_user(['suspended' => 1]);
+        $withoutaccess = $this->getDataGenerator()->create_user();
+        $context = \context_system::instance();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('block/exaport:use', CAP_PROHIBIT, $roleid, $context->id);
+        role_assign($roleid, $withoutaccess->id, $context->id);
         set_config('alwaysnotifywhenshare', 0, 'block_exaport');
         set_config('block_exaport_disable_sharegroups', 0);
         $categoryids = [];
@@ -115,9 +121,11 @@ final class item_editor_test extends \advanced_testcase {
             $categoryid = (int)$DB->insert_record('block_exaportcate', [
                 'userid' => $categoryowner->id, 'name' => $name, 'internshare' => 1,
             ]);
-            $DB->insert_record('block_exaportcatshar', [
-                'catid' => $categoryid, 'userid' => $recipient->id, 'notify' => 1,
-            ]);
+            foreach ([$recipient, $suspended, $withoutaccess] as $user) {
+                $DB->insert_record('block_exaportcatshar', [
+                    'catid' => $categoryid, 'userid' => $user->id, 'notify' => 1,
+                ]);
+            }
             $categoryids[] = $categoryid;
         }
 
@@ -138,7 +146,7 @@ final class item_editor_test extends \advanced_testcase {
             $this->assertSame([], $sink->get_messages());
 
             $now = time();
-            foreach ([$recipient, $direct, $quiet, $expired, $future, $USER] as $user) {
+            foreach ([$recipient, $direct, $quiet, $expired, $future, $withoutaccess, $USER] as $user) {
                 $DB->insert_record('block_exaportitemshar', [
                     'itemid' => $itemid, 'userid' => $user->id, 'courseid' => SITEID, 'original' => 0,
                     'notify' => $user->id == $quiet->id ? 0 : 1,
@@ -152,7 +160,7 @@ final class item_editor_test extends \advanced_testcase {
             $DB->insert_record('block_exaportitemgroupshar', ['itemid' => $itemid, 'groupid' => $cohort->id]);
 
             $item = $DB->get_record('block_exaportitem', ['id' => $itemid], '*', MUST_EXIST);
-            $this->assertTrue(exaport_send_page_notifications($item));
+            $this->assertSame(['sent' => 3, 'failed' => 0], exaport_send_page_notifications($item));
             $messages = $sink->get_messages();
             $this->assertEqualsCanonicalizing([$recipient->id, $direct->id, $groupmember->id], array_column($messages, 'useridto'));
             foreach ($messages as $message) {
@@ -165,9 +173,18 @@ final class item_editor_test extends \advanced_testcase {
 
             set_config('alwaysnotifywhenshare', 1, 'block_exaport');
             set_config('block_exaport_disable_sharegroups', 1);
-            $this->assertTrue(exaport_send_page_notifications($item));
+            $this->assertSame(['sent' => 3, 'failed' => 0], exaport_send_page_notifications($item));
             $this->assertEqualsCanonicalizing(
                 [$recipient->id, $direct->id, $quiet->id], array_column($sink->get_messages(), 'useridto'));
+            $sink->clear();
+
+            // A refused delivery is distinct from a Page without recipients.
+            $DB->set_field('message_providers', 'capability', 'moodle/site:config', [
+                'component' => 'block_exaport', 'name' => 'sharing',
+            ]);
+            $this->assertSame(['sent' => 1, 'failed' => 2], exaport_send_page_notifications($item));
+            $this->assertDebuggingCalledCount(2);
+            $this->assertEquals([$recipient->id], array_column($sink->get_messages(), 'useridto'));
         } finally {
             $sink->close();
         }

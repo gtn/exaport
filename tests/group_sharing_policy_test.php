@@ -263,17 +263,19 @@ final class group_sharing_policy_test extends \advanced_testcase {
     public function test_disabled_groups_do_not_receive_content_notifications(): void {
         $category = $this->entity('category');
         $view = $this->entity('view');
+        $page = $this->entity('item');
+        item_category_helper::sync_item_categories($page->id, [$category->id]);
         $this->save_groups($category);
         $this->save_groups($view);
         $sink = $this->redirectMessages();
         try {
             set_config('block_exaport_disable_sharegroups', 1);
-            exaport_send_category_notifications($category->id, 1);
+            exaport_send_page_notifications($this->record($page));
             exaport_send_notifications($this->record($view), 1);
             $this->assertCount(0, $sink->get_messages());
 
             set_config('block_exaport_disable_sharegroups', 0);
-            exaport_send_category_notifications($category->id, 1);
+            exaport_send_page_notifications($this->record($page));
             exaport_send_notifications($this->record($view), 1);
             $messages = $sink->get_messages();
             $this->assertCount(2, $messages);
@@ -293,6 +295,8 @@ final class group_sharing_policy_test extends \advanced_testcase {
 
         $category = $this->entity('category');
         $view = $this->entity('view');
+        $page = $this->entity('item');
+        item_category_helper::sync_item_categories($page->id, [$category->id]);
         foreach ([$category, $view] as $entity) {
             sharing_service::save_internal_shares($entity->type, $entity->id, true, 0, [$this->recipient->id]);
         }
@@ -302,7 +306,7 @@ final class group_sharing_policy_test extends \advanced_testcase {
             foreach ([0, 1, 0] as $enabled) {
                 set_config('alwaysnotifywhenshare', $enabled, 'block_exaport');
                 $this->assertSame((bool)$enabled, exaport_is_any_notifying_enabled_for_view($this->record($view)));
-                exaport_send_category_notifications($category->id, SITEID);
+                exaport_send_page_notifications($this->record($page));
                 exaport_send_notifications($this->record($view), SITEID);
                 $messages = $sink->get_messages();
                 $this->assertCount($enabled ? 2 : 0, $messages);

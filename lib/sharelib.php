@@ -703,14 +703,22 @@ namespace {
      * @param string $subject       Notification subject string.
      * @param string $url           Full URL to include in the notification body.
      * @param string|null $contexturlname Name of the linked notification resource, if any.
+     * @return bool|null Whether Moodle accepted the notification, or null if the recipient cannot use Exaport.
      */
-    function exaport_send_notification($notifyuserid, $name, $subject, $url, ?string $contexturlname = null) {
+    function exaport_send_notification($notifyuserid, $name, $subject, $url, ?string $contexturlname = null): ?bool {
         global $USER, $DB;
+
+        $recipient = $DB->get_record('user', ['id' => $notifyuserid, 'deleted' => 0, 'suspended' => 0]);
+        // The internal Page and Collection readers both require this capability.
+        if (!$recipient || $recipient->id == $USER->id ||
+                !has_capability('block/exaport:use', context_system::instance(), $recipient->id)) {
+            return null;
+        }
         $notificationdata = new \core\message\message();
         $notificationdata->component = 'block_exaport';
         $notificationdata->name = $name;
         $notificationdata->userfrom = $USER;
-        $notificationdata->userto = $DB->get_record('user', array('id' => $notifyuserid));
+        $notificationdata->userto = $recipient;
         $notificationdata->subject = $subject;
         $notificationdata->fullmessage = $url;
         $notificationdata->fullmessageformat = FORMAT_HTML;
@@ -722,139 +730,94 @@ namespace {
             $notificationdata->contexturlname = $contexturlname;
             $notificationdata->fullmessagehtml = html_writer::link($url, s($url));
         }
-        message_send($notificationdata);
+        return (bool)message_send($notificationdata);
     }
 
     /**
-     * Build the authenticated reader link for a saved Page.
+     * Resolve notification audiences from the Page's saved shares.
      *
-     * @param stdClass $item The saved Page.
-     * @return string The Page URL.
+     * @param int $itemid The saved Page ID.
+     * @return array<int, string|null> Category names keyed by user ID, with null for direct-only shares.
      */
-    function exaport_page_notification_url(stdClass $item): string {
-        // A contribution can belong to a different person from the Category owner.
-        return (new moodle_url('/blocks/exaport/shared_item.php', [
-            'itemid' => $item->id,
-            'access' => 'portfolio/id/' . $item->userid,
-        ]))->out(false);
+    function exaport_get_page_notification_recipients(int $itemid): array {
+        global $DB;
+
+        $alwaysnotify = (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
+        $groupsenabled = block_exaport_sharegroups_enabled();
+        $categories = $DB->get_records_sql("
+            SELECT DISTINCT c.id, c.name
+              FROM {block_exaportcate} c
+              JOIN {block_exaportitemcate} ic ON ic.cateid = c.id
+              JOIN {user} u ON u.id = c.userid
+             WHERE ic.itemid = ? AND c.internshare = 1 AND u.deleted = 0
+          ORDER BY c.id", [$itemid]);
+        $recipients = [];
+        foreach ($categories as $category) {
+            $userids = $DB->get_fieldset_select('block_exaportcatshar', 'userid',
+                'catid = ? AND (notify <> 0 OR ? = 1)', [$category->id, (int)$alwaysnotify]);
+            if ($groupsenabled) {
+                $userids = array_merge($userids, $DB->get_fieldset_sql("
+                    SELECT DISTINCT m.userid
+                      FROM {block_exaportcatgroupshar} s
+                      JOIN {cohort} c ON c.id = s.groupid
+                      JOIN {cohort_members} m ON m.cohortid = c.id
+                     WHERE s.catid = ?", [$category->id]));
+            }
+            // Keep the Category notification when a person also has a direct share.
+            $recipients += array_fill_keys($userids, $category->name);
+        }
+
+        // Direct shares use the same time limits as the Page reader. Public links and
+        // sharing with everyone do not specify a notification audience.
+        $now = time();
+        $userids = $DB->get_fieldset_sql("
+            SELECT DISTINCT s.userid
+              FROM {block_exaportitemshar} s
+             WHERE s.itemid = ?
+                   AND (s.timestart IS NULL OR s.timestart = 0 OR s.timestart <= ?)
+                   AND (s.timeend IS NULL OR s.timeend = 0 OR s.timeend >= ?)
+                   AND (s.notify <> 0 OR ? = 1)", [$itemid, $now, $now, (int)$alwaysnotify]);
+        if ($groupsenabled) {
+            $userids = array_merge($userids, $DB->get_fieldset_sql("
+                SELECT DISTINCT m.userid
+                  FROM {block_exaportitemgroupshar} s
+                  JOIN {cohort} c ON c.id = s.groupid
+                  JOIN {cohort_members} m ON m.cohortid = c.id
+                 WHERE s.itemid = ?", [$itemid]));
+        }
+
+        return $recipients + array_fill_keys($userids, null);
     }
 
     /**
      * Notify each eligible recipient once after the explicit Page save and notify action.
      *
      * @param stdClass $item The saved Page.
-     * @return bool Whether there were eligible recipients.
+     * @return array{sent: int, failed: int} Delivery results for eligible recipients.
      */
-    function exaport_send_page_notifications(stdClass $item): bool {
-        global $DB, $USER;
+    function exaport_send_page_notifications(stdClass $item): array {
+        global $USER;
 
-        $categoryids = $DB->get_fieldset_sql("
-            SELECT c.id
-              FROM {block_exaportcate} c
-              JOIN {block_exaportitemcate} ic ON ic.cateid = c.id
-             WHERE ic.itemid = ? AND c.internshare = 1
-          ORDER BY c.id", [$item->id]);
-        $notifieduserids = [];
-        foreach ($categoryids as $sharedcategoryid) {
-            exaport_send_category_notifications($sharedcategoryid, $item->courseid, $item, $notifieduserids);
-        }
+        $recipients = exaport_get_page_notification_recipients((int)$item->id);
+        $results = ['sent' => 0, 'failed' => 0];
+        $url = (new moodle_url('/blocks/exaport/shared_item.php', [
+            'itemid' => $item->id,
+            'access' => 'portfolio/id/' . $item->userid,
+        ]))->out(false);
 
-        // Direct shares use the same time limits as the Page reader. Public links and
-        // sharing with everyone do not specify a notification audience.
-        $now = time();
-        $alwaysnotify = (int)(bool)get_config('block_exaport', 'alwaysnotifywhenshare');
-        $recipientids = $DB->get_fieldset_sql("
-            SELECT DISTINCT s.userid
-              FROM {block_exaportitemshar} s
-              JOIN {user} u ON u.id = s.userid
-             WHERE s.itemid = ? AND u.deleted = 0 AND u.suspended = 0
-                   AND (s.timestart IS NULL OR s.timestart = 0 OR s.timestart <= ?)
-                   AND (s.timeend IS NULL OR s.timeend = 0 OR s.timeend >= ?)
-                   AND (s.notify <> 0 OR ? = 1)", [$item->id, $now, $now, $alwaysnotify]);
-        if (block_exaport_sharegroups_enabled()) {
-            $recipientids = array_merge($recipientids, $DB->get_fieldset_sql("
-                SELECT DISTINCT m.userid
-                  FROM {block_exaportitemgroupshar} s
-                  JOIN {cohort} c ON c.id = s.groupid
-                  JOIN {cohort_members} m ON m.cohortid = c.id
-                  JOIN {user} u ON u.id = m.userid
-                 WHERE s.itemid = ? AND u.deleted = 0 AND u.suspended = 0", [$item->id]));
-        }
-
-        if ($recipientids) {
-            $subject = get_string('i_updated_page', 'block_exaport', (object)[
-                'sendername' => fullname($USER), 'title' => $item->name,
+        foreach ($recipients as $userid => $categoryname) {
+            $subject = get_string($categoryname === null ? 'i_updated_page' : 'i_updated_category', 'block_exaport', (object)[
+                'sendername' => fullname($USER), 'title' => $categoryname ?? $item->name,
             ]);
-            $url = exaport_page_notification_url($item);
-            foreach ($recipientids as $userid) {
-                if ($userid == $USER->id || isset($notifieduserids[$userid])) {
-                    continue;
-                }
-                exaport_send_notification($userid, 'sharing', $subject, $url, $item->name);
-                $notifieduserids[$userid] = true;
+            $provider = $categoryname === null ? 'sharing' : 'categoryupdated';
+            $sent = exaport_send_notification($userid, $provider, $subject, $url, $item->name);
+            if ($sent !== null) {
+                $results[$sent ? 'sent' : 'failed']++;
             }
         }
-        return !empty($notifieduserids);
+        return $results;
     }
 
-    /**
-     * Notify the users and cohorts of an internally shared Category.
-     *
-     * @param int $categoryid  The category ID the item was added to.
-     * @param int $courseid    The course ID for the legacy overview link.
-     * @param stdClass|null $item The saved Page to link to when available.
-     * @param array|null $notifieduserids Recipient IDs already notified on this save, keyed by ID.
-     */
-    function exaport_send_category_notifications($categoryid, $courseid, ?stdClass $item = null,
-            ?array &$notifieduserids = null) {
-        global $USER, $DB, $CFG;
-
-        $category = $DB->get_record('block_exaportcate', array('id' => $categoryid));
-        if (!$category || !$category->internshare) {
-            return;
-        }
-
-        $a = (object)[
-            'sendername' => fullname($USER),
-            'title' => $category->name,
-        ];
-        $subject = get_string('i_updated_category', 'block_exaport', $a);
-        $url = $CFG->wwwroot . '/blocks/exaport/shared_categories.php?courseid=' . $courseid;
-        $contexturlname = null;
-        if ($item) {
-            $url = exaport_page_notification_url($item);
-            $contexturlname = $item->name;
-        }
-
-        // The global policy applies to existing shares without changing their saved preferences.
-        $alwaysnotify = (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
-        $notifieduserids ??= [];
-        $sharedusers = $DB->get_records('block_exaportcatshar', array('catid' => $categoryid));
-        foreach ($sharedusers as $share) {
-            if ((!$alwaysnotify && empty($share->notify)) || $share->userid == $USER->id || isset($notifieduserids[$share->userid])) {
-                continue;
-            }
-            exaport_send_notification($share->userid, 'categoryupdated', $subject, $url, $contexturlname);
-            $notifieduserids[$share->userid] = true;
-        }
-
-        // Notify members of shared groups (cohorts).
-        $sharedgroups = block_exaport_sharegroups_enabled()
-            ? $DB->get_records('block_exaportcatgroupshar', array('catid' => $categoryid)) : [];
-        foreach ($sharedgroups as $groupshare) {
-            $members = $DB->get_records('cohort_members', array('cohortid' => $groupshare->groupid));
-            foreach ($members as $member) {
-                if ($member->userid == $USER->id) {
-                    continue;
-                }
-                if (isset($notifieduserids[$member->userid])) {
-                    continue; // Already notified for this Page save.
-                }
-                exaport_send_notification($member->userid, 'categoryupdated', $subject, $url, $contexturlname);
-                $notifieduserids[$member->userid] = true;
-            }
-        }
-    }
     function exaport_send_notifications($dbview, $courseid, $update = true) {
         // Notify shared users.
         global $USER, $DB, $CFG;

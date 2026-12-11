@@ -164,13 +164,13 @@ final class item_editor {
                     block_exaport_sync_item_competences($item, $plan['competenceids']);
                 }
                 $transaction->allow_commit();
+                return $savedid;
             } catch (\Throwable $exception) {
                 $transaction->rollback($exception);
             }
         } finally {
             $lock->release();
         }
-        return $savedid;
     }
 
     /** Obtain the parent write lock before reading mutable records; caller owns the transaction. */

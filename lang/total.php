@@ -1510,10 +1510,6 @@ return [
         'teilen',
         'share',
     ],
-    'viewmustbesafed' => [
-        'Vorausgewählt auf Grund globaler Einstellungen. Die Sammelmappe muss gespeichert werden, bevor diese Benachrichtigen-Einstellung wirksam wird',
-        'Preselected due to global settings. The collection must be saved before this notify-setting will take effect',
-    ],
     'mediacontent' => [
         'URL oder eingebetteter Code*',
         'URL or embed code *',
@@ -2605,6 +2601,10 @@ return [
     'page_notification_no_recipients' => [
         'Die Seite wurde gespeichert. Es gibt keine Empfänger/innen für die Benachrichtigung.',
         'The Page was saved. There were no eligible recipients to notify.',
+    ],
+    'page_notification_send_failed' => [
+        'Die Seite wurde gespeichert. Es konnten nicht alle Benachrichtigungen gesendet werden.',
+        'The Page was saved. Some notifications could not be sent.',
     ],
     'addstdcat' => [
         'Standardkategorien importieren',
@@ -3916,6 +3916,10 @@ return [
     'template_notify_teachers' => [
         'Lehrende benachrichtigen',
         'Notify teachers',
+    ],
+    'template_notify_teachers_help' => [
+        'Kurslehrende erhalten eine Benachrichtigung, wenn Lernende in dieser geteilten Kategorie „Speichern und Benachrichtigung senden“ wählen.',
+        'Notify the course teachers when a student chooses Save and notify on a Page in this shared Category.',
     ],
     'confirm_distribute_categories_title' => [
         'Verteilung bestätigen',

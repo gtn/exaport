@@ -726,12 +726,27 @@ namespace {
     }
 
     /**
-     * Send a single notification per recipient for a saved Page in shared Categories.
+     * Build the authenticated reader link for a saved Page.
      *
      * @param stdClass $item The saved Page.
+     * @return string The Page URL.
      */
-    function exaport_send_page_category_notifications(stdClass $item): void {
-        global $DB;
+    function exaport_page_notification_url(stdClass $item): string {
+        // A contribution can belong to a different person from the Category owner.
+        return (new moodle_url('/blocks/exaport/shared_item.php', [
+            'itemid' => $item->id,
+            'access' => 'portfolio/id/' . $item->userid,
+        ]))->out(false);
+    }
+
+    /**
+     * Notify each eligible recipient once after the explicit Page save and notify action.
+     *
+     * @param stdClass $item The saved Page.
+     * @return bool Whether there were eligible recipients.
+     */
+    function exaport_send_page_notifications(stdClass $item): bool {
+        global $DB, $USER;
 
         $categoryids = $DB->get_fieldset_sql("
             SELECT c.id
@@ -740,9 +755,46 @@ namespace {
              WHERE ic.itemid = ? AND c.internshare = 1
           ORDER BY c.id", [$item->id]);
         $notifieduserids = [];
-        foreach ($categoryids as $categoryid) {
-            exaport_send_category_notifications($categoryid, $item->courseid, $item, $notifieduserids);
+        foreach ($categoryids as $sharedcategoryid) {
+            exaport_send_category_notifications($sharedcategoryid, $item->courseid, $item, $notifieduserids);
         }
+
+        // Direct shares use the same time limits as the Page reader. Public links and
+        // sharing with everyone do not specify a notification audience.
+        $now = time();
+        $alwaysnotify = (int)(bool)get_config('block_exaport', 'alwaysnotifywhenshare');
+        $recipientids = $DB->get_fieldset_sql("
+            SELECT DISTINCT s.userid
+              FROM {block_exaportitemshar} s
+              JOIN {user} u ON u.id = s.userid
+             WHERE s.itemid = ? AND u.deleted = 0 AND u.suspended = 0
+                   AND (s.timestart IS NULL OR s.timestart = 0 OR s.timestart <= ?)
+                   AND (s.timeend IS NULL OR s.timeend = 0 OR s.timeend >= ?)
+                   AND (s.notify <> 0 OR ? = 1)", [$item->id, $now, $now, $alwaysnotify]);
+        if (block_exaport_sharegroups_enabled()) {
+            $recipientids = array_merge($recipientids, $DB->get_fieldset_sql("
+                SELECT DISTINCT m.userid
+                  FROM {block_exaportitemgroupshar} s
+                  JOIN {cohort} c ON c.id = s.groupid
+                  JOIN {cohort_members} m ON m.cohortid = c.id
+                  JOIN {user} u ON u.id = m.userid
+                 WHERE s.itemid = ? AND u.deleted = 0 AND u.suspended = 0", [$item->id]));
+        }
+
+        if ($recipientids) {
+            $subject = get_string('i_updated_page', 'block_exaport', (object)[
+                'sendername' => fullname($USER), 'title' => $item->name,
+            ]);
+            $url = exaport_page_notification_url($item);
+            foreach ($recipientids as $userid) {
+                if ($userid == $USER->id || isset($notifieduserids[$userid])) {
+                    continue;
+                }
+                exaport_send_notification($userid, 'sharing', $subject, $url, $item->name);
+                $notifieduserids[$userid] = true;
+            }
+        }
+        return !empty($notifieduserids);
     }
 
     /**
@@ -770,12 +822,7 @@ namespace {
         $url = $CFG->wwwroot . '/blocks/exaport/shared_categories.php?courseid=' . $courseid;
         $contexturlname = null;
         if ($item) {
-            // A contribution can belong to a different person from the Category owner.
-            // This internal link lets the reader recheck access without requiring the uploader's course.
-            $url = (new moodle_url('/blocks/exaport/shared_item.php', [
-                'itemid' => $item->id,
-                'access' => 'portfolio/id/' . $item->userid,
-            ]))->out(false);
+            $url = exaport_page_notification_url($item);
             $contexturlname = $item->name;
         }
 
@@ -1009,8 +1056,7 @@ namespace {
                 'editparams' => ['action' => 'edit'],
                 'headeritem' => 'myportfolio',
                 'headersubitem' => null,
-                // The fallback user search omits this control for Pages, which have no direct notification event.
-                'supportsnotify' => false,
+                'supportsnotify' => true,
             ],
         ];
 

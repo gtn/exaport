@@ -103,7 +103,7 @@ final class item_content_page_test extends \advanced_testcase {
         }
     }
 
-    public function test_standalone_file_save_notifies_category_recipients(): void {
+    public function test_standalone_file_save_does_not_notify_category_recipients(): void {
         global $DB, $USER;
 
         [$itemid, $data] = $this->fixture('file');
@@ -119,10 +119,7 @@ final class item_content_page_test extends \advanced_testcase {
         $sink = $this->redirectMessages();
         try {
             $this->submit('file', $data);
-            $messages = $sink->get_messages();
-            $this->assertCount(1, $messages);
-            $this->assertEquals($recipient->id, $messages[0]->useridto);
-            $this->assertStringContainsString('/blocks/exaport/shared_item.php', $messages[0]->contexturl);
+            $this->assertSame([], $sink->get_messages());
         } finally {
             $sink->close();
         }

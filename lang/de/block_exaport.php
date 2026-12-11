@@ -179,6 +179,7 @@ $string['gradeitem'] = 'Abgabe beurteilen';
 $string['submititem'] = 'Abgeben';
 $string['saveitem'] = 'Speichern';
 $string['saveandkeepediting'] = 'Speichern und weiter bearbeiten';
+$string['saveitemandnotify'] = 'Speichern und Benachrichtigung senden';
 $string['contentaftersave'] = 'Speichern Sie die Seite. Anschließend können Sie unter Inhalt Dateien hinzufügen.';
 $string['disableditemwriteapi'] = 'Dieser alte Schreibdienst für Einträge ist deaktiviert. Verwenden Sie die strukturierte Inhaltsoberfläche.';
 
@@ -687,6 +688,8 @@ $string['messageprovider:viewupdated'] = 'Nachricht, wenn ein/e Nutzer/in eine m
 $string['i_shared'] = '{$a->sendername} hat die Sammelmappe {$a->title} mit Ihnen geteilt';
 $string['i_updated'] = '{$a->sendername} hat Änderungen an der Sammelmappe {$a->title} vorgenommen, welche mit Ihnen geteilt ist.';
 $string['i_updated_category'] = '{$a->sendername} hat Änderungen an der geteilten Kategorie "{$a->title}" vorgenommen';
+$string['i_updated_page'] = '{$a->sendername} hat die mit Ihnen geteilte Seite "{$a->title}" aktualisiert.';
+$string['page_notification_no_recipients'] = 'Die Seite wurde gespeichert. Es gibt keine Empfänger/innen für die Benachrichtigung.';
 $string['addstdcat'] = 'Standardkategorien importieren';
 $string['incompatible_video'] = 'Um dieses Video anzusehen, bitte den direkten Link benutzen: {$a->link}';
 $string['download_pdf'] = 'Download as Pdf';

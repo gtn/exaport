@@ -98,11 +98,18 @@ final class item_editor_test extends \advanced_testcase {
         $this->assertSame('Submitted file bytes', reset($files)->get_content());
     }
 
-    public function test_category_notifications_follow_saved_pages_and_new_attachments(): void {
+    public function test_only_explicit_page_notification_reaches_eligible_shared_audiences(): void {
         global $DB, $USER;
 
         $categoryowner = $this->getDataGenerator()->create_user();
         $recipient = $this->getDataGenerator()->create_user();
+        $direct = $this->getDataGenerator()->create_user();
+        $quiet = $this->getDataGenerator()->create_user();
+        $expired = $this->getDataGenerator()->create_user();
+        $future = $this->getDataGenerator()->create_user();
+        $groupmember = $this->getDataGenerator()->create_user();
+        set_config('alwaysnotifywhenshare', 0, 'block_exaport');
+        set_config('block_exaport_disable_sharegroups', 0);
         $categoryids = [];
         foreach (['First Category', 'Second Category'] as $name) {
             $categoryid = (int)$DB->insert_record('block_exaportcate', [
@@ -127,40 +134,40 @@ final class item_editor_test extends \advanced_testcase {
             $url = (new \moodle_url('/blocks/exaport/shared_item.php', [
                 'itemid' => $itemid, 'access' => 'portfolio/id/' . $USER->id,
             ]))->out(false);
-            $messages = $sink->get_messages();
-            $this->assertCount(1, $messages);
-            $this->assertEquals($recipient->id, $messages[0]->useridto);
-            $this->assertSame($url, $messages[0]->fullmessage);
-            $this->assertSame($url, $messages[0]->contexturl);
-            $this->assertSame($item->name, $messages[0]->contexturlname);
-            $this->assertStringContainsString(s($url), $messages[0]->fullmessagehtml);
-            $sink->clear();
-
             item_editor::commit($itemid, SITEID, $this->request($item, null, ['name' => 'Changed title']), $save, false);
             $this->assertSame([], $sink->get_messages());
 
-            $first = $this->file_state($this->upload('first.txt', 'First attachment'));
-            $second = $this->file_state($this->upload('second.txt', 'Second attachment'), 'new-second');
-            $request = $this->request($item, ['blocks' => [$first, $second], 'removed' => []]);
-            $this->validate($request);
-            $this->assertSame([], $sink->get_messages());
-            item_editor::commit($itemid, SITEID, $request, $save, false);
-            $this->assertCount(1, $sink->get_messages());
+            $now = time();
+            foreach ([$recipient, $direct, $quiet, $expired, $future, $USER] as $user) {
+                $DB->insert_record('block_exaportitemshar', [
+                    'itemid' => $itemid, 'userid' => $user->id, 'courseid' => SITEID, 'original' => 0,
+                    'notify' => $user->id == $quiet->id ? 0 : 1,
+                    'timestart' => $user->id == $future->id ? $now + 3600 : 0,
+                    'timeend' => $user->id == $expired->id ? $now - 3600 : 0,
+                ]);
+            }
+            $cohort = $this->getDataGenerator()->create_cohort();
+            cohort_add_member($cohort->id, $groupmember->id);
+            cohort_add_member($cohort->id, $recipient->id);
+            $DB->insert_record('block_exaportitemgroupshar', ['itemid' => $itemid, 'groupid' => $cohort->id]);
+
+            $item = $DB->get_record('block_exaportitem', ['id' => $itemid], '*', MUST_EXIST);
+            $this->assertTrue(exaport_send_page_notifications($item));
+            $messages = $sink->get_messages();
+            $this->assertEqualsCanonicalizing([$recipient->id, $direct->id, $groupmember->id], array_column($messages, 'useridto'));
+            foreach ($messages as $message) {
+                $this->assertSame($url, $message->fullmessage);
+                $this->assertSame($url, $message->contexturl);
+                $this->assertSame('Changed title', $message->contexturlname);
+                $this->assertStringContainsString(s($url), $message->fullmessagehtml);
+            }
             $sink->clear();
 
-            [$fileblock, $removeblock] = block_exaport_get_item_content_blocks($itemid);
-            $change = item_content_edit::from_record($fileblock);
-            $change['modified'] = true;
-            $change['files_filemanager'] = (int)$this->upload('renamed.txt', 'First attachment')->get_itemid();
-            $request = $this->request($item, ['blocks' => [$change], 'removed' => [(int)$removeblock->id]]);
-            item_editor::commit($itemid, SITEID, $request, $save, false);
-            $this->assertSame([], $sink->get_messages());
-
-            $change['files_filemanager'] = (int)$this->upload('renamed.txt', 'Replacement content')->get_itemid();
-            $request = $this->request($item, ['blocks' => [$change], 'removed' => []]);
-            item_editor::commit($itemid, SITEID, $request, $save, false);
-            $this->assertCount(1, $sink->get_messages());
-            $this->assertSame($url, $sink->get_messages()[0]->contexturl);
+            set_config('alwaysnotifywhenshare', 1, 'block_exaport');
+            set_config('block_exaport_disable_sharegroups', 1);
+            $this->assertTrue(exaport_send_page_notifications($item));
+            $this->assertEqualsCanonicalizing(
+                [$recipient->id, $direct->id, $quiet->id], array_column($sink->get_messages(), 'useridto'));
         } finally {
             $sink->close();
         }

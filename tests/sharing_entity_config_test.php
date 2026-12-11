@@ -204,7 +204,7 @@ final class sharing_entity_config_test extends \advanced_testcase {
     public function test_config_marks_notify_support(): void {
         $this->assertTrue(block_exaport_get_sharing_entity_config('view')->supportsnotify);
         $this->assertTrue(block_exaport_get_sharing_entity_config('category')->supportsnotify);
-        $this->assertFalse(block_exaport_get_sharing_entity_config('item')->supportsnotify);
+        $this->assertTrue(block_exaport_get_sharing_entity_config('item')->supportsnotify);
     }
 
     /**

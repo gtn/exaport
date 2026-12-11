@@ -373,6 +373,9 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
                 'saveandkeepediting',
                 get_string('saveandkeepediting', 'block_exaport')
             );
+            if ($pendingeditor) {
+                $buttonarray[] = $mform->createElement('submit', 'saveandnotify', get_string('saveitemandnotify', 'block_exaport'));
+            }
             $buttonarray[] = $mform->createElement('cancel');
             $mform->addGroup($buttonarray, 'buttonar', '', [' '], false);
             $mform->closeHeaderBefore('buttonar');

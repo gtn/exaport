@@ -783,6 +783,10 @@ return [
         'Speichern und weiter bearbeiten',
         'Save and keep editing',
     ],
+    'saveitemandnotify' => [
+        'Speichern und Benachrichtigung senden',
+        'Save and notify',
+    ],
     'contentaftersave' => [
         'Speichern Sie die Seite. Anschließend können Sie unter Inhalt Dateien hinzufügen.',
         'Save the page, then add files under Content.',
@@ -2593,6 +2597,14 @@ return [
     'i_updated_category' => [
         '{$a->sendername} hat Änderungen an der geteilten Kategorie "{$a->title}" vorgenommen',
         '{$a->sendername} made changes to the shared category "{$a->title}"',
+    ],
+    'i_updated_page' => [
+        '{$a->sendername} hat die mit Ihnen geteilte Seite "{$a->title}" aktualisiert.',
+        '{$a->sendername} updated the Page "{$a->title}" shared with you.',
+    ],
+    'page_notification_no_recipients' => [
+        'Die Seite wurde gespeichert. Es gibt keine Empfänger/innen für die Benachrichtigung.',
+        'The Page was saved. There were no eligible recipients to notify.',
     ],
     'addstdcat' => [
         'Standardkategorien importieren',

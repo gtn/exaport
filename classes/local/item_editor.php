@@ -142,7 +142,6 @@ final class item_editor {
         if (!$lock) {
             throw new \moodle_exception('locktimeout');
         }
-        $notify = !$itemid;
         try {
             $transaction = $DB->start_delegated_transaction();
             try {
@@ -159,7 +158,7 @@ final class item_editor {
                     block_exaport_delete_item_content_block($item, $block);
                 }
                 foreach ($plan['changes'] as $change) {
-                    item_content_edit::save($item, $change, $plan['originals'][$change['id']] ?? null, false, $notify);
+                    item_content_edit::save($item, $change, $plan['originals'][$change['id']] ?? null, false);
                 }
                 if ($plan['competenceids'] !== null) {
                     block_exaport_sync_item_competences($item, $plan['competenceids']);
@@ -170,9 +169,6 @@ final class item_editor {
             }
         } finally {
             $lock->release();
-        }
-        if ($notify) {
-            exaport_send_page_category_notifications($item);
         }
         return $savedid;
     }

@@ -213,6 +213,7 @@ $string['gradeitem'] = 'Grade the item';
 $string['submititem'] = 'Submit';
 $string['saveitem'] = 'Save and close';
 $string['saveandkeepediting'] = 'Save and keep editing';
+$string['saveitemandnotify'] = 'Save and notify';
 $string['contentaftersave'] = 'Save the page, then add files under Content.';
 $string['disableditemwriteapi'] = 'This legacy item write service is disabled. Use the structured content interface.';
 
@@ -722,6 +723,8 @@ $string['messageprovider:viewupdated'] = 'Updated collection notifications';
 $string['i_shared'] = '{$a->sendername} shared the collection {$a->title} with you';
 $string['i_updated'] = '{$a->sendername} made changes to the collection {$a->title} shared with you.';
 $string['i_updated_category'] = '{$a->sendername} made changes to the shared category "{$a->title}"';
+$string['i_updated_page'] = '{$a->sendername} updated the Page "{$a->title}" shared with you.';
+$string['page_notification_no_recipients'] = 'The Page was saved. There were no eligible recipients to notify.';
 $string['addstdcat'] = 'import standard categories';
 $string['incompatible_video'] = 'To view this video please use the direct link: {$a->link}';
 $string['download_pdf'] = 'Download as Pdf';

@@ -195,12 +195,12 @@ final class sharing_service_test extends \advanced_testcase {
     }
 
     /**
-     * Notification state can be enabled, disabled and globally forced for every entity type.
+     * Saved notification preferences remain independent of the global policy for every entity type.
      *
      * @dataProvider entity_type_provider
      * @param string $entitytype Entity type under test.
      */
-    public function test_notification_changes_and_force_notify(string $entitytype): void {
+    public function test_notification_preferences_and_site_policy(string $entitytype): void {
         $entity = $this->create_entity($entitytype);
 
         $this->save($entity, true, 0, [$this->recipientone->id]);
@@ -213,16 +213,16 @@ final class sharing_service_test extends \advanced_testcase {
             $this->recipientone->id => ['notify' => 1],
         ]);
 
-        $this->save($entity, true, 0, [$this->recipientone->id]);
-        $this->assert_user_shares($entity, [
-            $this->recipientone->id => ['notify' => 0],
-        ]);
-
-        $this->save($entity, true, 0, [$this->recipientone->id, $this->recipienttwo->id], [], [], true);
+        set_config('alwaysnotifywhenshare', 1, 'block_exaport');
+        $this->save($entity, true, 0, [$this->recipientone->id, $this->recipienttwo->id], [$this->recipienttwo->id]);
         $this->assert_user_shares($entity, [
             $this->recipientone->id => ['notify' => 1],
-            $this->recipienttwo->id => ['notify' => 1],
+            $this->recipienttwo->id => ['notify' => 0],
         ]);
+
+        set_config('alwaysnotifywhenshare', 0, 'block_exaport');
+        $this->save($entity, true, 0, [$this->recipientone->id]);
+        $this->assert_user_shares($entity, [$this->recipientone->id => ['notify' => 0]]);
     }
 
     /**
@@ -304,12 +304,11 @@ final class sharing_service_test extends \advanced_testcase {
      * @param int[] $userids Direct recipients.
      * @param int[] $notifyuserids Notification recipients.
      * @param int[] $groupids Cohort recipients.
-     * @param bool $alwaysnotify Force notifications.
      */
     private function save(\stdClass $entity, bool $enabled, int $mode, array $userids = [],
-            array $notifyuserids = [], array $groupids = [], bool $alwaysnotify = false): void {
+            array $notifyuserids = [], array $groupids = []): void {
         sharing_service::save_internal_shares($entity->type, $entity->id, $enabled, $mode, $userids,
-            $notifyuserids, $groupids, $entity->extrafields, $alwaysnotify);
+            $notifyuserids, $groupids, $entity->extrafields);
     }
 
     /**

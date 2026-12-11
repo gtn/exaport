@@ -275,8 +275,7 @@ final class sharing_entity_config_test extends \advanced_testcase {
     }
 
     /**
-     * With "always notify when share" the notify checkboxes are disabled and only mirror the
-     * share state, so the value is forced on save - exactly like the normal share form does.
+     * The site policy does not save a notification preference on the user search page.
      */
     public function test_toggle_shared_users_always_notify(): void {
         global $DB;
@@ -286,17 +285,16 @@ final class sharing_entity_config_test extends \advanced_testcase {
         $categoryid = $this->create_category($owner, 'Cat', 0, 1);
         $config = block_exaport_get_sharing_entity_config('category');
 
-        // New share: notify is forced on although nothing was submitted for it.
+        set_config('alwaysnotifywhenshare', 1, 'block_exaport');
         block_exaport_sharing_toggle_shared_users($config, $categoryid,
-            [$recipient->id => $recipient->id], [], true);
-        $this->assertEquals(1, $DB->get_field('block_exaportcatshar', 'notify',
+            [$recipient->id => $recipient->id], [$recipient->id => $recipient->id]);
+        $this->assertEquals(0, $DB->get_field('block_exaportcatshar', 'notify',
             ['catid' => $categoryid, 'userid' => $recipient->id]));
 
-        // Existing share with notify = 0: also forced on, a submitted 0 cannot override it.
-        $DB->set_field('block_exaportcatshar', 'notify', 0,
+        $DB->set_field('block_exaportcatshar', 'notify', 1,
             ['catid' => $categoryid, 'userid' => $recipient->id]);
         block_exaport_sharing_toggle_shared_users($config, $categoryid,
-            [$recipient->id => $recipient->id], [$recipient->id => 0], true);
+            [$recipient->id => $recipient->id], [$recipient->id => 0]);
         $this->assertEquals(1, $DB->get_field('block_exaportcatshar', 'notify',
             ['catid' => $categoryid, 'userid' => $recipient->id]));
     }
@@ -477,10 +475,9 @@ final class sharing_entity_config_test extends \advanced_testcase {
     }
 
     /**
-     * The $forcenotify parameter (block_exaport's "always notify when share" admin setting)
-     * overrides the submitted notify selection for every shared user.
+     * Submitting a form that did not offer notification preferences keeps the stored value.
      */
-    public function test_save_direct_user_shares_forcenotify(): void {
+    public function test_save_direct_user_shares_without_notification_preferences(): void {
         global $DB;
 
         $owner = $this->getDataGenerator()->create_user();
@@ -489,7 +486,9 @@ final class sharing_entity_config_test extends \advanced_testcase {
         $config = block_exaport_get_sharing_entity_config('category');
 
         block_exaport_sharing_save_direct_user_shares($config, $categoryid,
-            [$recipient->id], [], [], true);
+            [$recipient->id], [$recipient->id]);
+        block_exaport_sharing_save_direct_user_shares($config, $categoryid,
+            [$recipient->id], null);
 
         $share = $DB->get_record('block_exaportcatshar', ['catid' => $categoryid, 'userid' => $recipient->id]);
         $this->assertEquals(1, $share->notify);

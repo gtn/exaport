@@ -1694,14 +1694,10 @@ function block_exaport_share_view_to_teachers($viewid) {
                     $shareitem = new stdClass();
                     $shareitem->viewid = $view->id;
                     $shareitem->userid = $userid;
-                    if ($alwaysnotifywhenshare) {
-                        $shareitem->notify = 1;
-                    } else {
-                        $shareitem->notify = 0;
-                    }
+                    $shareitem->notify = 0;
                     $DB->insert_record("block_exaportviewshar", $shareitem);
                 };
-                // if the setting alwaysnotifywhenshare is enabled, send notification to all teachers
+                // The site policy also applies to the immediate notification for newly shared teachers.
                 if ($alwaysnotifywhenshare) {
                     $a = (object)[
                         'sendername' => fullname($USER),

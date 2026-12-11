@@ -1028,7 +1028,7 @@ $string['wp_exported_view'] = 'Exported collection';
 $string['wp_exported_view_hidden_in_wp'] = 'Exported but hidden in your WordPress';
 $string['wp_exported_view_newer_than_wp'] = 'WordPress collection version is older than Moodle version';
 $string['alwaysnotifywhenshare'] = 'Always notify when sharing';
-$string['alwaysnotifywhenshare_description'] = 'When enabled, the notify users checkbox will be automatically checked and disabled when the share checkbox is clicked.';
+$string['alwaysnotifywhenshare_description'] = 'When a sharing notification is triggered, notify all eligible recipients. Individual notification preferences are hidden and apply again when this setting is disabled.';
 
 // Category distribution.
 $string['exaport:distributecategories'] = 'Manage category distribution';

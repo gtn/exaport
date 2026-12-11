@@ -49,9 +49,6 @@ if (empty($CFG->block_exaport_enable_views)) {
 block_exaport_add_iconpack(true);
 
 // Include JS script.
-// add the alwaysnotifywhenshare setting to the JS config
-// $alwaysnotifywhenshare = get_config('block_exaport', 'alwaysnotifywhenshare');
-// $PAGE->requires->js_call_amd('block_exaport/views', 'initialise', [['alwaysnotifywhenshare' => $alwaysnotifywhenshare]]);
 $PAGE->requires->js_call_amd('block_exaport/views', 'initialise', [context_system::instance()->id]);
 $PAGE->requires->js_call_amd('block_exaport/sharing_form', 'init', ['views_mod']);
 // $config = ['paths' => ['block_exaport/popover' => $CFG->wwwroot.'/blocks/exaport/javascript/popover.min']];
@@ -466,7 +463,7 @@ if ($editform->is_cancelled()) {
                 $shareuserids = $dbview->internaccess && (int)$dbview->shareall === 0
                     ? \block_exaport\param::optional_array('shareusers', PARAM_INT) : [];
                 $notifyuserids = $dbview->internaccess && (int)$dbview->shareall === 0
-                    ? optional_param_array('notifyusers', [], PARAM_INT) : [];
+                    ? block_exaport_get_submitted_notify_userids() : [];
                 $sharegroupids = $dbview->internaccess && (int)$dbview->shareall === 2
                     ? \block_exaport\param::optional_array('sharegroups', PARAM_INT) : [];
                 $invitations = \block_exaport\sharing_service::save_view_sharing_settings(
@@ -587,11 +584,14 @@ if ($editform->is_cancelled()) {
 
             break;
         case 'share':
-            // Message users, if they have shared. Read the notify flag back from the just-saved
+            // Message users, if they have shared. Read the recipients back from the just-saved
             // rows instead of the raw submission, so only users this save actually (still)
             // shares with can ever be notified.
-            $notifiedusers = $DB->get_records('block_exaportviewshar',
-                ['viewid' => $dbview->id, 'notify' => 1], null, 'userid');
+            $conditions = ['viewid' => $dbview->id];
+            if (!get_config('block_exaport', 'alwaysnotifywhenshare')) {
+                $conditions['notify'] = 1;
+            }
+            $notifiedusers = $DB->get_records('block_exaportviewshar', $conditions, null, 'userid');
             foreach ($notifiedusers as $notifieduser) {
                 // Notify.
                 /*
@@ -816,7 +816,7 @@ $translations = array(
     'share_summary_all', 'share_summary_groups', 'share_summary_users', 'share_summary_external',
     'share_summary_emails', 'share_summary_none',
     'notify', 'emailaccess',
-    'checkall', 'viewmustbesafed',
+    'checkall',
     'configureblock_item', 'configureblock_personal_information', 'configureblock_cv_information',
     'configureblock_text', 'configureblock_headline', 'configureblock_media', 'configureblock_badge',
 );
@@ -1164,7 +1164,6 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
             'emailinput' => $showemail ? $form['elements_by_name']['sharedemails']['html'] : '',
             'emailchecked' => !empty($postview->sharedemails),
             'emailaddresses' => $emailaddresses,
-            'alwaysnotify' => (bool)get_config('block_exaport', 'alwaysnotifywhenshare'),
         ]);
         echo '<div class="view-sharing view-group">';
         echo $OUTPUT->render_from_template('block_exaport/sharing_form', $sharingform->export_for_template($OUTPUT));

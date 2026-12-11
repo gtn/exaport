@@ -12,7 +12,7 @@ define(['block_exaport/sharing_form', 'core/notification', 'core/str'],
                 '<span data-region="status-disabled"></span>' +
                 '<span data-region="sharing-summary"></span>' +
                 '</div>' +
-                '<div data-region="sharing-settings"></div>' +
+                '<fieldset data-region="sharing-settings"></fieldset>' +
                 '</section><button type="submit" name="cancel">Cancel</button></form>';
 
             this.originalGetStrings = Str.get_strings;

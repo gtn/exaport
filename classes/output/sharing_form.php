@@ -41,9 +41,9 @@ final class sharing_form implements \renderable, \templatable {
             'emailchecked' => false,
             'emailinput' => '',
             'emailaddresses' => '',
-            'alwaysnotify' => false,
         ];
         $this->context = array_merge($defaults, $context);
+        $this->context['shownotify'] = !get_config('block_exaport', 'alwaysnotifywhenshare');
         $this->context['showgroups'] = block_exaport_sharegroups_enabled();
         $this->context['groupsdisabled'] = !$this->context['showgroups'] && (int)$this->context['mode'] === 2;
         $this->context['modeall'] = (int)$this->context['mode'] === 1;

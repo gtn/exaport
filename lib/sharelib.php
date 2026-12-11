@@ -678,7 +678,11 @@ namespace {
             g::$DB->record_exists('block_exaportcatshar') ||
             g::$DB->record_exists('block_exaportcatgroupshar');
          */
-        $shared = $DB->record_exists('block_exaportviewshar', array('viewid' => $view->id, 'notify' => 1)) ||
+        $recipients = ['viewid' => $view->id];
+        if (!get_config('block_exaport', 'alwaysnotifywhenshare')) {
+            $recipients['notify'] = 1;
+        }
+        $shared = $DB->record_exists('block_exaportviewshar', $recipients) ||
             (block_exaport_sharegroups_enabled() && $DB->record_exists('block_exaportviewgroupshar', array('viewid' => $view->id))) || // TODO: add notify to group sharing?
             (block_exaport_shareemails_enabled() && ($view->sharedemails ?? 0) == 1 &&
                 $DB->record_exists('block_exaportviewemailshar', ['viewid' => $view->id]));
@@ -737,11 +741,12 @@ namespace {
         $subject = get_string('i_updated_category', 'block_exaport', $a);
         $url = $CFG->wwwroot . '/blocks/exaport/shared_categories.php?courseid=' . $courseid;
 
-        // Notify individual shared users with notify=1.
+        // The global policy applies to existing shares without changing their saved preferences.
+        $alwaysnotify = (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
         $notifieduserids = array();
         $sharedusers = $DB->get_records('block_exaportcatshar', array('catid' => $categoryid));
         foreach ($sharedusers as $share) {
-            if (empty($share->notify) || $share->userid == $USER->id) {
+            if ((!$alwaysnotify && empty($share->notify)) || $share->userid == $USER->id) {
                 continue;
             }
             exaport_send_notification($share->userid, 'categoryupdated', $subject, $url);
@@ -781,10 +786,13 @@ namespace {
          $subject = $update ? get_string('i_updated', 'block_exaport', $a) : get_string('i_shared', 'block_exaport', $a);
          $name = $update ? 'viewupdated' : 'sharing';
 
+        $alwaysnotify = (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
         $sharedusers = exaport_get_view_shared_users($dbview->id);
+        $notifieduserids = [];
         foreach ($sharedusers as $userid => $shareinfo) {
-            if (!empty($shareinfo->notify)) {
+            if ($alwaysnotify || !empty($shareinfo->notify)) {
                 exaport_notify_single_user($dbview->id, $userid, $name, $subject, $courseid);
+                $notifieduserids[$userid] = true;
             }
         }
 
@@ -802,11 +810,12 @@ namespace {
                     }
 
                     // Check if this user already got a notification (might be directly shared too)
-                    if (isset($sharedusers[$member->userid]) && !empty($sharedusers[$member->userid]->notify)) {
+                    if (isset($notifieduserids[$member->userid])) {
                         continue; // Already notified
                     }
 
                     exaport_send_notification($member->userid, $name, $subject, $viewurl);
+                    $notifieduserids[$member->userid] = true;
                 }
             }
         }
@@ -908,8 +917,8 @@ namespace {
      * 'internaccessfield' is the column that enables internal sharing for this entity type
      * (null if the entity type has no such flag), 'editpage'/'editparams' point back to the
      * page where the entity's sharing settings are edited and 'headeritem'/'headersubitem'
-     * select the navigation entry of that page. 'supportsnotify' says whether the entity type's
-     * share form offers a "notify user" checkbox. They are used by
+     * select the navigation entry of that page. 'supportsnotify' says whether the fallback
+     * user search page offers a "notify user" checkbox. They are used by
      * block_exaport_sharing_user_search_page().
      *
      * @param string $entitytype One of 'view', 'category', 'item'.
@@ -962,9 +971,7 @@ namespace {
                 'editparams' => ['action' => 'edit'],
                 'headeritem' => 'myportfolio',
                 'headersubitem' => null,
-                // The share forms of items never offered a notify checkbox (see
-                // javascript/exaport.js, which only renders it for views/categories), so the
-                // user search page doesn't render a meaningless one either.
+                // The fallback user search omits this control for Pages, which have no direct notification event.
                 'supportsnotify' => false,
             ],
         ];
@@ -1034,11 +1041,11 @@ namespace {
      * @param string $entitytype One of 'view', 'category', 'item'.
      * @param int $entityid Entity being edited, or 0 for a new entity.
      * @param array|null $userids Submitted selection for redisplay; null reads saved shares, [] selects nobody.
-     * @param array $notifyuserids Selected user IDs whose submitted notify checkbox is checked.
+     * @param array|null $notifyuserids Selected notification recipients. Null reads saved choices.
      * @return array Course headings and the existing "other users" group. No shares are written.
      */
     function block_exaport_get_sharing_userlist(string $entitytype, int $entityid, ?array $userids = null,
-            array $notifyuserids = []): array {
+            ?array $notifyuserids = []): array {
         global $DB;
 
         require_capability('block/exaport:shareintern', context_system::instance());
@@ -1052,6 +1059,10 @@ namespace {
             // Redisplay the form's complete selection without merging old recipients back in or saving it.
             // A foreign entity still gets the ordinary empty-selection response.
             $userids = array_unique(array_map('intval', array_filter($userids, 'is_scalar')));
+            if ($notifyuserids === null) {
+                $notifyuserids = $entityid > 0 ? $DB->get_fieldset_select($config->usersharetable, 'userid',
+                    $config->idfield . ' = ? AND notify = 1', [$entityid]) : [];
+            }
             $notifyuserids = array_flip(array_map('intval', array_filter($notifyuserids, 'is_scalar')));
             foreach ($userids as $userid) {
                 if ($userid > 0) {
@@ -1273,21 +1284,22 @@ namespace {
      *
      * The notify flag follows the same contract as the normal share form: a submitted value (0 or
      * the user id, the search page renders a hidden field next to every notify checkbox so an
-     * unchecked box still submits 0) is applied as given, an absent one - the control was
-     * disabled and therefore not submitted at all - leaves the stored value untouched.
+     * unchecked box still submits 0) is applied as given. A missing value leaves the stored
+     * choice intact, including when the site hides notification preferences.
      *
      * @param object $config Entity configuration, see block_exaport_get_sharing_entity_config().
      * @param int $entityid Id of the (owned) entity.
      * @param array $shareusers userid => truthy value if the entity should be shared to that user.
      * @param array $notifyusers userid => truthy value if that user should be notified. Missing
      *                           entries keep the currently stored notify value.
-     * @param bool $forcenotify If true, every shared user is notified regardless of $notifyusers
-     *                          (block_exaport's "always notify when share" admin setting).
      */
     function block_exaport_sharing_toggle_shared_users($config, int $entityid, array $shareusers,
-            array $notifyusers = [], bool $forcenotify = false) {
+            array $notifyusers = []) {
         global $DB;
 
+        if (get_config('block_exaport', 'alwaysnotifywhenshare')) {
+            $notifyusers = [];
+        }
         $transaction = $DB->start_delegated_transaction();
         $sharedusers = $DB->get_records($config->usersharetable, [$config->idfield => $entityid],
             null, 'userid, id, notify');
@@ -1295,14 +1307,7 @@ namespace {
         foreach ($shareusers as $userid => $share) {
             $userid = (int)$userid;
 
-            // Work out the requested notify value: forced by the admin setting, explicitly
-            // submitted, or unknown (null) - which means "keep whatever is stored".
-            $notify = null;
-            if ($forcenotify) {
-                $notify = 1;
-            } else if (array_key_exists($userid, $notifyusers)) {
-                $notify = $notifyusers[$userid] ? 1 : 0;
-            }
+            $notify = array_key_exists($userid, $notifyusers) ? (int)(bool)$notifyusers[$userid] : null;
 
             if ($share && !isset($sharedusers[$userid])) {
                 // Add, but only for users that really exist.
@@ -1337,6 +1342,17 @@ namespace {
     }
 
     /**
+     * Read notification choices from the full sharing form.
+     *
+     * @return int[]|null Null if the form did not offer notification preferences.
+     */
+    function block_exaport_get_submitted_notify_userids(): ?array {
+        // An open form may outlive a policy change. If it showed no choices, keep saved preferences.
+        return optional_param('exaport_notify_preferences', false, PARAM_BOOL)
+            ? optional_param_array('notifyusers', [], PARAM_INT) : null;
+    }
+
+    /**
      * Save the full set of direct user shares of an entity from a "share" form submission.
      *
      * Used by views_mod.php, category.php and item.php instead of each of them deleting all
@@ -1362,15 +1378,12 @@ namespace {
      * @param int $entityid Id of the (owned) entity.
      * @param array $shareuserids List of userids the entity should be shared to (course grouping
      *                            already stripped, duplicates allowed).
-     * @param array $notifyuserids List of userids that should be notified, subset of $shareuserids.
+     * @param array|null $notifyuserids Selected notification recipients. Null keeps saved choices.
      * @param array $extrafields Extra column values (e.g. item.php's 'original'/'courseid') to
      *                           set on newly inserted rows only.
-     * @param bool $forcenotify If true, every shared user is notified regardless of
-     *                          $notifyuserids (block_exaport's "always notify when share"
-     *                          admin setting).
      */
     function block_exaport_sharing_save_direct_user_shares($config, int $entityid, array $shareuserids,
-            array $notifyuserids, array $extrafields = [], bool $forcenotify = false) {
+            ?array $notifyuserids, array $extrafields = []) {
         global $DB;
 
         // Normalize to a deduplicated set of ids - never trust duplicate checkbox occurrences of
@@ -1379,8 +1392,10 @@ namespace {
         $shareuserids = array_unique(array_map('intval', $shareuserids));
         $shareuserids = array_filter($shareuserids, fn($id) => $id > 0);
 
-        $notifyuserids = array_unique(array_map('intval', $notifyuserids));
-        $notifyuserids = array_flip($notifyuserids);
+        // The global policy is evaluated on delivery. Keep the saved choices even if an old
+        // form was opened before the policy changed and still submits notification preferences.
+        $notifypreferences = $notifyuserids !== null && !get_config('block_exaport', 'alwaysnotifywhenshare')
+            ? array_fill_keys(array_map('intval', $notifyuserids), 1) : null;
 
         $existing = $DB->get_records($config->usersharetable, [$config->idfield => $entityid],
             null, 'userid, id, notify');
@@ -1407,9 +1422,13 @@ namespace {
 
         foreach ($validuserids as $userid) {
             $record = (object)(['userid' => $userid, $config->idfield => $entityid,
-                    'notify' => ($forcenotify || isset($notifyuserids[$userid])) ? 1 : 0]
+                    'notify' => $notifypreferences[$userid] ?? 0]
                 + $extrafields);
             $DB->insert_record($config->usersharetable, $record);
+        }
+
+        if ($notifypreferences === null) {
+            return;
         }
 
         // Update the notify flag of already-shared users whose notify state changed.
@@ -1417,7 +1436,7 @@ namespace {
             if (!isset($existing[$userid])) {
                 continue;
             }
-            $notify = ($forcenotify || isset($notifyuserids[$userid])) ? 1 : 0;
+            $notify = $notifypreferences[$userid] ?? 0;
             if ((int)$existing[$userid]->notify !== $notify) {
                 $DB->update_record($config->usersharetable, (object)['id' => $existing[$userid]->id, 'notify' => $notify]);
             }
@@ -1462,20 +1481,14 @@ namespace {
             throw new \block_exaport\moodle_exception($config->notfoundstring);
         }
 
-        // Notify is only offered for entity types whose share form has it, see
-        // block_exaport_get_sharing_entity_config(). The admin setting is handled exactly like
-        // the normal share form does: the checkboxes are disabled and only mirror the share
-        // state, the value itself is forced on save.
-        $shownotify = !empty($config->supportsnotify);
-        $alwaysnotify = $shownotify && (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
+        // Notify is only offered for the entity types that support it.
+        $shownotify = $config->supportsnotify && !get_config('block_exaport', 'alwaysnotifywhenshare');
 
         $shareusers = optional_param_array('shareusers', null, PARAM_INT);
         if ($shareusers) {
             require_sesskey();
-            // A missing notify value means "control was disabled, keep the stored value", see
-            // block_exaport_sharing_toggle_shared_users().
             $notifyusers = $shownotify ? optional_param_array('notifyusers', [], PARAM_INT) : [];
-            block_exaport_sharing_toggle_shared_users($config, $id, $shareusers, $notifyusers, $alwaysnotify);
+            block_exaport_sharing_toggle_shared_users($config, $id, $shareusers, $notifyusers);
         }
 
         $backurl = new moodle_url($config->editpage,
@@ -1510,10 +1523,6 @@ namespace {
                 echo '<form id="share-user-search-results" method="post" action="' . $searchurl->out() .
                     '" style="padding-top: 10px;">';
                 echo '<input type="hidden" name="sesskey" value="' . sesskey() . '" />';
-                if ($shownotify) {
-                    // Read by javascript/exaport.js, same hidden field as on the share forms.
-                    echo '<input type="hidden" id="alwaysnotifywhenshare" value="' . s($alwaysnotify ? 1 : 0) . '" />';
-                }
                 echo '<table width="70%">';
                 echo '<tr><th align="center">' . get_string('strshare', 'block_exaport') . '</th>';
                 if ($shownotify) {
@@ -1532,22 +1541,11 @@ namespace {
                     echo '</td>';
                     if ($shownotify) {
                         echo '<td align="center" width="50">';
-                        if ($alwaysnotify) {
-                            // Disabled checkboxes are never submitted, so the value is forced on
-                            // save instead of being submitted - no hidden field is needed (and no
-                            // conflicting duplicate value can be sent).
-                            echo '<input class="notifyusers" type="checkbox" disabled="disabled" value="' . $user->id . '"' .
-                                ($sharedto ? ' checked="checked"' : '') . ' />';
-                        } else {
-                            // The hidden field makes an unchecked (but enabled) checkbox submit an
-                            // explicit 0, so notify = 0 stays 0. The checkbox is only enabled while
-                            // the user is selected; if it is disabled nothing but the hidden field
-                            // is submitted, which is exactly the "keep the stored value" case.
-                            echo '<input type="hidden" name="notifyusers[' . $user->id . ']" value="0" />';
-                            echo '<input class="notifyusers" type="checkbox" name="notifyusers[' . $user->id . ']" value="' .
-                                $user->id . '"' . ($notify ? ' checked="checked"' : '') .
-                                ($sharedto ? '' : ' disabled="disabled"') . ' />';
-                        }
+                        // The hidden field distinguishes an unchecked choice from an omitted control.
+                        echo '<input type="hidden" name="notifyusers[' . $user->id . ']" value="0" />';
+                        echo '<input class="notifyusers" type="checkbox" name="notifyusers[' . $user->id . ']" value="' .
+                            $user->id . '"' . ($notify ? ' checked="checked"' : '') .
+                            ($sharedto ? '' : ' disabled="disabled"') . ' />';
                         echo '</td>';
                     }
                     echo '<td align="center">' . s(fullname($user)) . '</td></tr>';

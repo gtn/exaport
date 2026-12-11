@@ -31,7 +31,7 @@ const showFallback = root => {
     $root.addClass('is-unavailable').attr('data-initialization-failed', '1');
     $root.find(selectors.master).removeAttr('aria-expanded');
     $root.find(selectors.status).hide();
-    $root.find(selectors.settings).show().attr('aria-disabled', 'false');
+    $root.find(selectors.settings).show().attr('aria-disabled', 'false').prop('disabled', false);
 };
 
 const initialiseRoot = (root, loaderType) => {
@@ -86,8 +86,8 @@ const initialiseRoot = (root, loaderType) => {
 
         $master.attr('aria-expanded', enabled ? 'true' : 'false');
         $root.toggleClass('is-disabled', !enabled);
-        $root.find(selectors.settings).attr('aria-disabled', enabled ? 'false' : 'true');
-        $root.find(`${selectors.settings} :input`).not($master).prop('disabled', !enabled);
+        // Disable the whole fieldset without overwriting the state of individual recipient controls.
+        $root.find(selectors.settings).attr('aria-disabled', enabled ? 'false' : 'true').prop('disabled', !enabled);
         $root.find(selectors.statusOn).toggle(enabled);
         $root.find(selectors.statusOff).toggle(!enabled);
 

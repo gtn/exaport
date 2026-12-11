@@ -243,7 +243,6 @@ class simplehtml_form extends block_exaport_moodleform {
                 'showeveryone' => block_exaport_shareall_enabled(),
                 'mode' => (int)$category->shareall,
                 'showsearch' => block_exaport_shareall_enabled(),
-                'alwaysnotify' => (bool)get_config('block_exaport', 'alwaysnotifywhenshare'),
             ]);
             $sharinghtml = $OUTPUT->render_from_template(
                 'block_exaport/sharing_form',
@@ -369,7 +368,7 @@ if ($mform->is_cancelled()) {
     $shareuserids = $newentry->internshare && (int)$newentry->shareall === 0
         ? \block_exaport\param::optional_array('shareusers', PARAM_INT) : [];
     $notifyuserids = $newentry->internshare && (int)$newentry->shareall === 0
-        ? optional_param_array('notifyusers', [], PARAM_INT) : [];
+        ? block_exaport_get_submitted_notify_userids() : [];
     $sharegroupids = $newentry->internshare && (int)$newentry->shareall === 2
         ? \block_exaport\param::optional_array('sharegroups', PARAM_INT) : [];
     \block_exaport\sharing_service::save_internal_shares(
@@ -379,9 +378,7 @@ if ($mform->is_cancelled()) {
         (int)$newentry->shareall,
         $shareuserids,
         $notifyuserids,
-        $sharegroupids,
-        [],
-        (bool)get_config('block_exaport', 'alwaysnotifywhenshare')
+        $sharegroupids
     );
 
     // Hiding the upload controls must not modify previously saved category images.
@@ -459,7 +456,7 @@ if ($mform->is_cancelled()) {
         'name', 'role', 'nousersfound',
         'internalaccessgroups', 'grouptitle', 'membercount', 'nogroupsfound',
         'internalaccess', 'externalaccess', 'internalaccessall', 'internalaccessusers', 'view_sharing_noaccess', 'sharejs',
-        'notify', 'checkall', 'viewmustbesafed',
+        'notify', 'checkall',
     );
 
     $translations = array_flip($translations);

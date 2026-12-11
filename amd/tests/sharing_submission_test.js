@@ -36,7 +36,7 @@ define(['jquery', 'core/str'], function($, Str) {
                     $('#qunit-fixture').html('<form><section data-region="exaport-sharing">' +
                         '<input name="id" value="7"><input name="exaport_userlist_ready" value="0">' +
                         '<input name="exaport_grouplist_ready" value="0">' +
-                        '<input id="alwaysnotifywhenshare" value="' + (alwaysNotify ? '1' : '0') + '">' +
+                        (alwaysNotify ? '' : '<input type="hidden" name="exaport_notify_preferences" value="1">') +
                         '<input type="checkbox" name="shareenabled" value="1" checked>' +
                         '<input type="checkbox" name="internshare" value="1" checked>' +
                         '<input type="radio" name="shareall" value="0" checked>' +
@@ -195,20 +195,19 @@ define(['jquery', 'core/str'], function($, Str) {
         }
     });
 
-    QUnit.test('always-notify still submits enabled hidden notifications for every selected duplicate', function(assert) {
+    QUnit.test('always-notify hides notification preferences while sharing remains editable', function(assert) {
         this.show({users: [8], notify: [], groups: [], courses: [
             course(11, [user(8, false, false)]), course(12, [user(8, false, false)])
         ]}, true);
         window.ExabisEportfolio.load_userlist('views_mod');
-        assert.strictEqual(this.root.find('.notifyusers:checkbox:checked:disabled').length, 2);
-        assert.strictEqual(this.root.find('.notifyusers[type="hidden"]:enabled').length, 2);
+        assert.strictEqual(this.root.find('.notifyusers').length, 0);
         this.root.find('.shareusers[value="8"]').first().trigger('click');
-        assert.strictEqual(this.root.find('.notifyusers[type="hidden"]:enabled').length, 0);
+        assert.strictEqual(this.root.find('.shareusers[value="8"]:checked').length, 0);
         this.root.find('.shareusers[value="8"]').last().trigger('click');
-        assert.strictEqual(this.root.find('.notifyusers:checkbox:checked:disabled').length, 2);
+        assert.strictEqual(this.root.find('.shareusers[value="8"]:checked').length, 2);
         assert.strictEqual(this.form.serializeArray().filter(function(field) {
             return field.name === 'notifyusers[8]';
-        }).length, 2, 'disabled notification checkboxes retain their normal hidden-field submission');
+        }).length, 0, 'notification preferences are omitted from the submission');
     });
 
     QUnit.test('group choices survive a submitted off state, including explicitly selecting no groups', function(assert) {

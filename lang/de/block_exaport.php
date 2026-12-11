@@ -992,7 +992,7 @@ $string['wp_exported_view'] = 'Exportierte Sammelmapp';
 $string['wp_exported_view_hidden_in_wp'] = 'Exportiert, aber in Wordpress ausgeblendet';
 $string['wp_exported_view_newer_than_wp'] = 'WordPress-Sammelmappe ist älter als die Moodle-Sammelmappe';
 $string['alwaysnotifywhenshare'] = 'Immer benachrichtigen, wenn geteilt wird';
-$string['alwaysnotifywhenshare_description'] = 'Wenn aktiviert, wird das Kontrollkästchen "Nutzer/innen benachrichtigen" automatisch aktiviert und deaktiviert, wenn das Kontrollkästchen "Teilen" angeklickt wird.';
+$string['alwaysnotifywhenshare_description'] = 'Bei einer Benachrichtigung werden alle berechtigten Empfänger/innen benachrichtigt. Die individuellen Einstellungen sind ausgeblendet und werden wieder verwendet, sobald diese Einstellung deaktiviert wird.';
 
 // Category distribution.
 $string['exaport:distributecategories'] = 'Kategorie-Verteilung verwalten';

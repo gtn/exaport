@@ -440,7 +440,7 @@ if (has_capability('block/exaport:shareintern', context_system::instance())) {
         'name', 'role', 'nousersfound',
         'internalaccessgroups', 'grouptitle', 'membercount', 'nogroupsfound',
         'internalaccess', 'externalaccess', 'internalaccessall', 'internalaccessusers', 'view_sharing_noaccess', 'sharejs',
-        'notify', 'checkall', 'viewmustbesafed',
+        'notify', 'checkall',
     );
 
     $translations = array_flip($translations);
@@ -638,7 +638,7 @@ function block_exaport_save_item_shares($itemid) {
     $shareuserids = $shareenabled && $shareall === 0
         ? \block_exaport\param::optional_array('shareusers', PARAM_INT) : [];
     $notifyuserids = $shareenabled && $shareall === 0
-        ? optional_param_array('notifyusers', [], PARAM_INT) : [];
+        ? block_exaport_get_submitted_notify_userids() : [];
     $sharegroupids = $shareenabled && $shareall === 2
         ? \block_exaport\param::optional_array('sharegroups', PARAM_INT) : [];
 
@@ -650,8 +650,7 @@ function block_exaport_save_item_shares($itemid) {
         $shareuserids,
         $notifyuserids,
         $sharegroupids,
-        ['original' => 0, 'courseid' => $item->courseid],
-        (bool)get_config('block_exaport', 'alwaysnotifywhenshare')
+        ['original' => 0, 'courseid' => $item->courseid]
     );
 
 }

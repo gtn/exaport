@@ -3636,8 +3636,8 @@ return [
         'Always notify when sharing',
     ],
     'alwaysnotifywhenshare_description' => [
-        'Wenn aktiviert, wird das Kontrollkästchen "Nutzer/innen benachrichtigen" automatisch aktiviert und deaktiviert, wenn das Kontrollkästchen "Teilen" angeklickt wird.',
-        'When enabled, the notify users checkbox will be automatically checked and disabled when the share checkbox is clicked.',
+        'Bei einer Benachrichtigung werden alle berechtigten Empfänger/innen benachrichtigt. Die individuellen Einstellungen sind ausgeblendet und werden wieder verwendet, sobald diese Einstellung deaktiviert wird.',
+        'When a sharing notification is triggered, notify all eligible recipients. Individual notification preferences are hidden and apply again when this setting is disabled.',
     ],
 
     // Category distribution.

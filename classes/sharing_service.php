@@ -79,12 +79,12 @@ final class sharing_service {
      * @param bool $shareenabled Master sharing state.
      * @param string|null $recipientlist Submitted addresses, or null if the field was omitted.
      * @param int[] $userids Submitted direct recipients.
-     * @param int[] $notifyuserids Submitted notification recipients.
+     * @param int[]|null $notifyuserids Submitted notification recipients, or null to keep saved choices.
      * @param int[] $groupids Submitted cohort recipients.
      * @return array<string, string> Invitation hashes keyed by newly added email address.
      */
     public static function save_view_sharing_settings(\stdClass $view, bool $shareenabled, ?string $recipientlist,
-            array $userids = [], array $notifyuserids = [], array $groupids = []): array {
+            array $userids = [], ?array $notifyuserids = [], array $groupids = []): array {
         global $DB, $USER;
 
         $view = clone $view;
@@ -159,14 +159,12 @@ final class sharing_service {
      * @param bool $enabled Whether internal sharing is enabled.
      * @param int $mode 0 users, 1 everyone, 2 groups.
      * @param int[] $userids Submitted direct recipients.
-     * @param int[] $notifyuserids Submitted notification recipients.
+     * @param int[]|null $notifyuserids Submitted notification recipients, or null to keep saved choices.
      * @param int[] $groupids Submitted cohort ids.
      * @param array $extrafields Extra fields inserted into direct-share rows.
-     * @param bool $alwaysnotify Force notification for selected recipients.
      */
     public static function save_internal_shares(string $entitytype, int $entityid, bool $enabled, int $mode,
-            array $userids = [], array $notifyuserids = [], array $groupids = [], array $extrafields = [],
-            bool $alwaysnotify = false): void {
+            array $userids = [], ?array $notifyuserids = [], array $groupids = [], array $extrafields = []): void {
         global $DB, $USER;
 
         $config = block_exaport_get_sharing_entity_config($entitytype);
@@ -207,7 +205,7 @@ final class sharing_service {
             $DB->update_record($config->entitytable, $record);
 
             block_exaport_sharing_save_direct_user_shares($config, $entityid, $userids, $notifyuserids,
-                $extrafields, $alwaysnotify);
+                $extrafields);
 
             if (!$preservegroups) {
                 $DB->delete_records($config->groupsharetable, [$config->idfield => $entityid]);

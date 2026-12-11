@@ -123,7 +123,7 @@ final class item_pending_form_test extends \advanced_testcase {
     public function test_failed_save_restores_submitted_users_notifications_and_groups(bool $saved, bool $quota): void {
         global $DB;
         [$custom, $recipient, $previous, $group] = $this->sharing_fixture($saved);
-        $posted = $this->values($custom) + ['shareenabled' => 1, 'shareall' => 0,
+        $posted = $this->values($custom) + ['shareenabled' => 1, 'shareall' => 0, 'exaport_notify_preferences' => 1,
             'exaport_userlist_ready' => 1, 'exaport_grouplist_ready' => 1,
             'shareusers' => [$recipient->id => $recipient->id], 'notifyusers' => [$recipient->id => $recipient->id],
             'sharegroups' => [$group->id => $group->id]];
@@ -162,7 +162,9 @@ final class item_pending_form_test extends \advanced_testcase {
     /** @dataProvider sharing_clear_contexts */
     public function test_failed_save_preserves_sharing_off_and_explicit_empty_users(bool $saved, bool $enabled): void {
         [$custom] = $this->sharing_fixture($saved);
-        $posted = $this->values($custom) + ['exaport_userlist_ready' => 1, 'exaport_grouplist_ready' => 1];
+        $posted = $this->values($custom) + [
+            'exaport_userlist_ready' => 1, 'exaport_grouplist_ready' => 1, 'exaport_notify_preferences' => 1,
+        ];
         $posted['name'] = '';
         if ($enabled) {
             $posted['shareenabled'] = 1;
@@ -189,6 +191,23 @@ final class item_pending_form_test extends \advanced_testcase {
             $this->assertSame(0, $retrydom->query('//input[@name="shareenabled"][@checked]')->length);
             $this->assertSame([], $this->sharing_bridge($retrydom)['groups']);
         }
+    }
+
+    /**
+     * A rejected save from a form opened under the global override still shows saved choices if it is now off.
+     */
+    public function test_failed_save_without_notification_controls_keeps_saved_choices(): void {
+        [$custom, , $previous] = $this->sharing_fixture(true);
+        $posted = $this->values($custom) + ['shareenabled' => 1, 'shareall' => 0, 'exaport_userlist_ready' => 1,
+            'shareusers' => [$previous->id => $previous->id]];
+        $posted['name'] = '';
+        $form = $this->form($custom, $posted);
+        $this->assertNull($form->get_data());
+        $bridge = $this->sharing_bridge($this->dom($form->render()));
+        $this->assertSame([(int)$previous->id], $bridge['users']);
+        $this->assertNull($bridge['notify']);
+        $rows = array_merge(...array_map(static fn(array $course): array => $course['users'] ?? [], $bridge['courses']));
+        $this->assertTrue($rows[0]['notify_user']);
     }
 
     public static function sharing_unknown_user_modes(): array {
@@ -314,6 +333,7 @@ final class item_pending_form_test extends \advanced_testcase {
 
         // Completed but omitted checkbox sets mean an explicit empty selection, even with stale URL values.
         $posted['exaport_userlist_ready'] = $posted['exaport_grouplist_ready'] = 1;
+        $posted['exaport_notify_preferences'] = 1;
         $form = $this->form($custom, $posted);
         $this->assertNull($form->get_data());
         $bridge = $this->sharing_bridge($this->dom($form->render()));

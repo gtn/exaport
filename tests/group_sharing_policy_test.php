@@ -285,6 +285,42 @@ final class group_sharing_policy_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * The global policy applies on the next delivery to existing shares without changing them.
+     */
+    public function test_global_notification_policy_applies_to_existing_direct_shares(): void {
+        global $DB;
+
+        $category = $this->entity('category');
+        $view = $this->entity('view');
+        foreach ([$category, $view] as $entity) {
+            sharing_service::save_internal_shares($entity->type, $entity->id, true, 0, [$this->recipient->id]);
+        }
+
+        $sink = $this->redirectMessages();
+        try {
+            foreach ([0, 1, 0] as $enabled) {
+                set_config('alwaysnotifywhenshare', $enabled, 'block_exaport');
+                $this->assertSame((bool)$enabled, exaport_is_any_notifying_enabled_for_view($this->record($view)));
+                exaport_send_category_notifications($category->id, SITEID);
+                exaport_send_notifications($this->record($view), SITEID);
+                $messages = $sink->get_messages();
+                $this->assertCount($enabled ? 2 : 0, $messages);
+                foreach ($messages as $message) {
+                    $this->assertEquals($this->recipient->id, $message->useridto);
+                }
+                $sink->clear();
+            }
+        } finally {
+            $sink->close();
+        }
+
+        foreach ([$category, $view] as $entity) {
+            $this->assertEquals(0, $DB->get_field($entity->config->usersharetable, 'notify',
+                [$entity->config->idfield => $entity->id, 'userid' => $this->recipient->id], MUST_EXIST));
+        }
+    }
+
     public function test_disabled_site_email_policy_hides_notification_action_and_skips_email_recipients(): void {
         $view = $this->view_with_email_recipient(true);
         $savedview = $this->record($view);

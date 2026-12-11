@@ -6,7 +6,7 @@
 <section id="{{componentid}}" class="exaport-sharing" data-region="exaport-sharing"
          data-configured="{{#configured}}1{{/configured}}{{^configured}}0{{/configured}}"{{#submittedsharing}}
          data-submitted-sharing="{{submittedsharing}}"{{/submittedsharing}}>
-    <input type="hidden" id="alwaysnotifywhenshare" value="{{#alwaysnotify}}1{{/alwaysnotify}}{{^alwaysnotify}}0{{/alwaysnotify}}">
+    {{#shownotify}}<input type="hidden" name="exaport_notify_preferences" value="1">{{/shownotify}}
     {{! Only the successful initial user-list render marks this complete; it stays outside disabled settings. }}
     <input type="hidden" name="exaport_userlist_ready" value="0">
     <input type="hidden" name="exaport_grouplist_ready" value="{{#submittedgroupsknown}}1{{/submittedgroupsknown}}{{^submittedgroupsknown}}0{{/submittedgroupsknown}}">
@@ -29,7 +29,7 @@
         <span class="ml-2 ms-2" data-region="sharing-summary"></span>
     </div>
 
-    <div id="{{componentid}}-settings" class="exaport-sharing__settings mt-3" data-region="sharing-settings">
+    <fieldset id="{{componentid}}-settings" class="exaport-sharing__settings mt-3" data-region="sharing-settings">
         {{#showexternal}}
             <fieldset class="exaport-sharing__channel">
                 <legend class="h6">{{#str}} sharing_external_heading, block_exaport {{/str}}</legend>
@@ -127,5 +127,5 @@
                 </div>
             </fieldset>
         {{/showemail}}
-    </div>
+    </fieldset>
 </section>

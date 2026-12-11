@@ -112,40 +112,21 @@
       this.translations = translations;
     },
 
-    // Reads the "always notify when share" admin setting, rendered as a hidden field by every
-    // page that offers share/notify checkboxes (views_mod.php, category.php, item edit form and
-    // the user search page, see block_exaport_sharing_user_search_page() in lib/sharelib.php).
-    always_notify_when_share: function () {
-      var alwaysNotify = document.getElementById('alwaysnotifywhenshare')?.value ?? "false";
-      return alwaysNotify === "true" || alwaysNotify === "1";
-    },
-
     // Enables/disables and synchronises the notify controls belonging to one share checkbox.
     // Shared by the course grouped sharing dialog (load_userlist()) and the "search any user"
-    // sharing page (init_share_user_search()) so the notify behaviour - including the
-    // alwaysNotifyBool handling and the "disabled checkboxes are not submitted" hidden field
-    // workaround - exists exactly once.
+    // sharing page (init_share_user_search()).
     //
     // Only ever sets DOM state via .prop()/.attr(), never by re-triggering click/change events,
     // so this cannot recurse back into the handlers that call it.
-    update_notify_state: function ($shareCheckbox, alwaysNotifyBool, notifyChecked) {
+    update_notify_state: function ($shareCheckbox, notifyChecked) {
       var checked = $shareCheckbox.prop('checked');
       var $row = $shareCheckbox.closest('tr');
       var $notifyCheckbox = $row.find('.notifyusers[type="checkbox"]');
-      var $notifyHidden = $row.find('.notifyusers[type="hidden"]');
-
-      // Based on alwaysNotifyBool the CHECKBOXES should always be disabled, but the hidden
-      // field should be enabled/disabled - see the workaround note in renderCourseUsers().
-      if (alwaysNotifyBool) {
-        $notifyHidden.attr('disabled', !checked);
-        $notifyCheckbox.prop('checked', checked);
-      } else {
-        $notifyCheckbox.attr('disabled', !checked);
-        if (!checked) {
-          $notifyCheckbox.prop('checked', false);
-        } else if (notifyChecked !== undefined) {
-          $notifyCheckbox.prop('checked', notifyChecked);
-        }
+      $notifyCheckbox.prop('disabled', !checked);
+      if (!checked) {
+        $notifyCheckbox.prop('checked', false);
+      } else if (notifyChecked !== undefined) {
+        $notifyCheckbox.prop('checked', notifyChecked);
       }
     },
 
@@ -160,10 +141,8 @@
         return;
       }
 
-      var alwaysNotifyBool = this.always_notify_when_share();
-
       $form.find('.shareusers:checkbox').on('click', function () {
-        $E.update_notify_state($(this), alwaysNotifyBool);
+        $E.update_notify_state($(this));
       });
     },
 
@@ -181,9 +160,11 @@
       var submitted = getSubmittedSharing($root);
       // Null means the failed POST never loaded this audience; normal AJAX must still supply it.
       var restoreUsers = !!submitted && Array.isArray(submitted.users) && Array.isArray(submitted.courses);
+      var restoreNotify = restoreUsers && Array.isArray(submitted.notify);
       var initialCourses = restoreUsers ? submitted.courses : null;
 
-      var alwaysNotifyBool = this.always_notify_when_share();
+      var showShareLabel = type === 'views_mod' || type === 'cat_mod';
+      var showNotify = showShareLabel && $root.find('[name="exaport_notify_preferences"]').length > 0;
 
       // Undefined = unopened; partial = selected recipients only; loading/full = roster state.
       // Reopening a partial course must not fetch everyone: only its load-more button does that.
@@ -206,7 +187,9 @@
       var selectedNotifications = {};
       if (restoreUsers) {
         $.each(submitted.users, function (index, userid) { selectedUsers[String(userid)] = true; });
-        $.each(submitted.notify || [], function (index, userid) { selectedNotifications[String(userid)] = true; });
+      }
+      if (restoreNotify) {
+        $.each(submitted.notify, function (index, userid) { selectedNotifications[String(userid)] = true; });
       }
 
       // Recomputes one course's "check all" checkbox from its currently rendered rows. Needs to
@@ -251,9 +234,9 @@
             affectedCourseIds[courseid] = true;
           }
 
-          $E.update_notify_state($(this), alwaysNotifyBool,
-            Object.prototype.hasOwnProperty.call(selectedNotifications, userid)
-              ? selectedNotifications[userid] : undefined);
+          if (showNotify) {
+            $E.update_notify_state($(this), selectedNotifications[userid]);
+          }
         });
 
         $.each(affectedCourseIds, function (courseid) {
@@ -268,11 +251,10 @@
       function applyNotifySelection(userid, checked) {
         selectedNotifications[userid] = checked;
         $userlist.find('.notifyusers[type="checkbox"][value="' + userid + '"]').prop('checked', checked);
-        $userlist.find('.notifyusers[type="hidden"][value="' + userid + '"]').prop('checked', checked);
       }
 
-      // Wires up all the checkbox behaviours (check-all, entity-wide user/notify sync,
-      // alwaysNotifyBool handling) for one already-rendered course's
+      // Wires up all the checkbox behaviours (check-all, entity-wide user/notify sync)
+      // for one already-rendered course's
       // user table. Scoped to $content instead of the whole #sharing-userlist, and called once
       // per rendered course (both for courses rendered eagerly and courses rendered lazily on
       // click), because with lazy-loading not every course's table exists yet when the userlist
@@ -295,7 +277,7 @@
           applyUserSelections([String($(this).val())], $(this).prop('checked'));
         });
 
-        if (type == 'views_mod' || type == 'cat_mod') {
+        if (showNotify) {
           $content.find('.notifyusers[type="checkbox"]').on('click', function () {
             applyNotifySelection(String($(this).val()), $(this).prop('checked'));
           });
@@ -312,11 +294,6 @@
         });
         if (flag == 0) {
           $content.find('table > tbody > tr > td > input.shareusers-check-all').prop('checked', true);
-        }
-
-        // Disable notifyusers if alwaysNotify is true.
-        if (alwaysNotifyBool) {
-          $content.find('.notifyusers[type="checkbox"]').prop('disabled', true);
         }
       }
 
@@ -339,7 +316,7 @@
         if (!$.empty(users)) {
           html += "<table width=\"70%\">";
           html += "<tr><th align=\"center\">&nbsp;</th>";
-          if (type == 'views_mod' || type == 'cat_mod') {
+          if (showNotify) {
             html += "<th align=\"center\">&nbsp;</th>";
           }
           html += "<th align=\"left\">" + $E.translate('name') + "</th><th align=\"right\">" + $E.translate('role') + "</th></tr>";
@@ -373,31 +350,22 @@
             if (Object.prototype.hasOwnProperty.call(selectedNotifications, uid)) {
               notifyChecked = selectedNotifications[uid];
             } else {
-              notifyChecked = restoreUsers ? false : !!user.notify_user;
+              notifyChecked = restoreNotify ? false : !!user.notify_user;
               selectedNotifications[uid] = notifyChecked;
             }
-            notifyChecked = checked && (alwaysNotifyBool || notifyChecked);
+            notifyChecked = checked && notifyChecked;
 
             html += '<tr><td align=\"center\" width="5%">';
             html += '<input class="shareusers" type="checkbox" courseid="' + courseid + '" name="shareusers[' + user.id + ']" ';
             html += ' value="' + user.id + '"' + (checked ? ' checked="checked"' : '') + ' />';
-            if (type == 'views_mod' || type == 'cat_mod') {
+            if (showShareLabel) {
               html += "<br />" + $E.translate('sharejs');
+            }
+            if (showNotify) {
               html += '</td><td align=\"center\" width="5%" style="padding-right: 20px;">';
 
               html += '<input class="notifyusers" type="checkbox"' + (checked ? '' : ' disabled="disabled"') + ' name="notifyusers[' + user.id + ']"  ';
               html += ' value="' + user.id + '"' + (notifyChecked ? ' checked="checked"' : '') + ' />';
-
-              // workaround for disabled checkboxes not submittting: https://stackoverflow.com/questions/4727974/how-to-post-submit-an-input-checkbox-that-is-disabled
-              if (alwaysNotifyBool) {
-                // if the notify state differs from the (pending) shared state, the checkbox should be red and a hover info should write "asdf"
-                if (notifyChecked !== checked) {
-                  html += ' <span title="' + $E.translate('viewmustbesafed') + '" style="color: red; font-weight: bold;">(!)</span> ';
-                }
-
-                html += '<input class="notifyusers" type="hidden"' + (checked ? '' : ' disabled="disabled"') + ' name="notifyusers[' + user.id + ']"  ';
-                html += ' value="' + user.id + '"' + (notifyChecked ? ' checked="checked"' : '') + ' />';
-              }
 
               html += "<br />" + $E.translate('notify');
             }

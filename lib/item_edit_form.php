@@ -298,7 +298,6 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
                 'showinternal' => true,
                 'showeveryone' => block_exaport_shareall_enabled(),
                 'mode' => $itemshareall,
-                'alwaysnotify' => (bool)get_config('block_exaport', 'alwaysnotifywhenshare'),
                 'submittedsharing' => $submittedsharing,
                 'submittedgroupsknown' => $sharing !== null && $sharing['groups'] !== null,
                 'submittedgroups' => $sharing['groups'] ?? [],
@@ -418,9 +417,10 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
         };
         $mode = clean_param($source['shareall'] ?? 0, PARAM_INT);
         $users = clean_param($source['exaport_userlist_ready'] ?? 0, PARAM_INT) === 1 ? $ids('shareusers') : null;
+        $notifysubmitted = clean_param($source['exaport_notify_preferences'] ?? 0, PARAM_BOOL);
         return ['enabled' => (bool)clean_param($source['shareenabled'] ?? 0, PARAM_BOOL),
             'mode' => in_array($mode, [0, 1, 2], true) ? $mode : 0, 'users' => $users,
-            'notify' => $users === null ? null : array_values(array_intersect($ids('notifyusers'), $users)),
+            'notify' => $users !== null && $notifysubmitted ? array_values(array_intersect($ids('notifyusers'), $users)) : null,
             'groups' => clean_param($source['exaport_grouplist_ready'] ?? 0, PARAM_INT) === 1 ? $ids('sharegroups') : null];
     }
 

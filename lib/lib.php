@@ -3479,7 +3479,7 @@ function block_exaport_create_item_from_assignment($assignment, $file = null, $c
 
     if ($categoryid > 0) {
         // Notify only after the artifact and all of its required content committed successfully.
-        exaport_send_category_notifications($categoryid, $courseid);
+        exaport_send_page_category_notifications($item);
     }
 
     return $item->id;

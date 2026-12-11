@@ -287,6 +287,7 @@ class item_content extends dynamic_form {
         if (($data->operation ?? '') === 'delete' && !$block) {
             throw new \invalid_parameter_exception('A content block is required for deletion');
         }
+        $notify = false;
         $transaction = $DB->start_delegated_transaction();
         try {
             // Standalone pages retain their explicit Save behavior, using the same persistence
@@ -299,11 +300,14 @@ class item_content extends dynamic_form {
                 block_exaport_delete_item_content_block($item, $block);
             } else {
                 $state = item_content_edit::normalise(item_content_edit::from_form($data), $item, $block, true);
-                item_content_edit::save($item, $state, $block, true);
+                item_content_edit::save($item, $state, $block, true, $notify);
             }
             $transaction->allow_commit();
         } catch (\Throwable $exception) {
             $transaction->rollback($exception);
+        }
+        if ($notify) {
+            exaport_send_page_category_notifications($item);
         }
         return ['content' => block_exaport_render_item_content_blocks((int)$data->courseid, $item)];
     }

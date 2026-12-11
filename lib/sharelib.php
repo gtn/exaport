@@ -702,8 +702,9 @@ namespace {
      * @param string $name          Message provider name (e.g. 'viewupdated', 'categoryupdated').
      * @param string $subject       Notification subject string.
      * @param string $url           Full URL to include in the notification body.
+     * @param string|null $contexturlname Name of the linked notification resource, if any.
      */
-    function exaport_send_notification($notifyuserid, $name, $subject, $url) {
+    function exaport_send_notification($notifyuserid, $name, $subject, $url, ?string $contexturlname = null) {
         global $USER, $DB;
         $notificationdata = new \core\message\message();
         $notificationdata->component = 'block_exaport';
@@ -716,17 +717,44 @@ namespace {
         $notificationdata->fullmessagehtml = '<a href="' . $url . '">' . $url . '</a>';
         $notificationdata->smallmessage = '';
         $notificationdata->notification = 1;
+        if ($contexturlname !== null) {
+            $notificationdata->contexturl = $url;
+            $notificationdata->contexturlname = $contexturlname;
+            $notificationdata->fullmessagehtml = html_writer::link($url, s($url));
+        }
         message_send($notificationdata);
     }
 
     /**
-     * Send notifications to all users who have a shared category with notify=1 enabled,
-     * when a new item is added to that category.
+     * Send a single notification per recipient for a saved Page in shared Categories.
+     *
+     * @param stdClass $item The saved Page.
+     */
+    function exaport_send_page_category_notifications(stdClass $item): void {
+        global $DB;
+
+        $categoryids = $DB->get_fieldset_sql("
+            SELECT c.id
+              FROM {block_exaportcate} c
+              JOIN {block_exaportitemcate} ic ON ic.cateid = c.id
+             WHERE ic.itemid = ? AND c.internshare = 1
+          ORDER BY c.id", [$item->id]);
+        $notifieduserids = [];
+        foreach ($categoryids as $categoryid) {
+            exaport_send_category_notifications($categoryid, $item->courseid, $item, $notifieduserids);
+        }
+    }
+
+    /**
+     * Notify the users and cohorts of an internally shared Category.
      *
      * @param int $categoryid  The category ID the item was added to.
-     * @param int $courseid    The course ID (used to build the URL).
+     * @param int $courseid    The course ID for the legacy overview link.
+     * @param stdClass|null $item The saved Page to link to when available.
+     * @param array|null $notifieduserids Recipient IDs already notified on this save, keyed by ID.
      */
-    function exaport_send_category_notifications($categoryid, $courseid) {
+    function exaport_send_category_notifications($categoryid, $courseid, ?stdClass $item = null,
+            ?array &$notifieduserids = null) {
         global $USER, $DB, $CFG;
 
         $category = $DB->get_record('block_exaportcate', array('id' => $categoryid));
@@ -740,16 +768,26 @@ namespace {
         ];
         $subject = get_string('i_updated_category', 'block_exaport', $a);
         $url = $CFG->wwwroot . '/blocks/exaport/shared_categories.php?courseid=' . $courseid;
+        $contexturlname = null;
+        if ($item) {
+            // A contribution can belong to a different person from the Category owner.
+            // This internal link lets the reader recheck access without requiring the uploader's course.
+            $url = (new moodle_url('/blocks/exaport/shared_item.php', [
+                'itemid' => $item->id,
+                'access' => 'portfolio/id/' . $item->userid,
+            ]))->out(false);
+            $contexturlname = $item->name;
+        }
 
         // The global policy applies to existing shares without changing their saved preferences.
         $alwaysnotify = (bool)get_config('block_exaport', 'alwaysnotifywhenshare');
-        $notifieduserids = array();
+        $notifieduserids ??= [];
         $sharedusers = $DB->get_records('block_exaportcatshar', array('catid' => $categoryid));
         foreach ($sharedusers as $share) {
-            if ((!$alwaysnotify && empty($share->notify)) || $share->userid == $USER->id) {
+            if ((!$alwaysnotify && empty($share->notify)) || $share->userid == $USER->id || isset($notifieduserids[$share->userid])) {
                 continue;
             }
-            exaport_send_notification($share->userid, 'categoryupdated', $subject, $url);
+            exaport_send_notification($share->userid, 'categoryupdated', $subject, $url, $contexturlname);
             $notifieduserids[$share->userid] = true;
         }
 
@@ -763,9 +801,9 @@ namespace {
                     continue;
                 }
                 if (isset($notifieduserids[$member->userid])) {
-                    continue; // Already notified via individual share.
+                    continue; // Already notified for this Page save.
                 }
-                exaport_send_notification($member->userid, 'categoryupdated', $subject, $url);
+                exaport_send_notification($member->userid, 'categoryupdated', $subject, $url, $contexturlname);
                 $notifieduserids[$member->userid] = true;
             }
         }

@@ -563,11 +563,6 @@ function block_exaport_do_add($post, $blogeditform, $returnurl, $courseid, $text
         // ));
         // $event->trigger();
 
-        // Send notifications to users who have shared categories containing this item with notify=1.
-        foreach ($newcategoryids as $newcatid) {
-            exaport_send_category_notifications($newcatid, $courseid);
-        }
-
         $postupdate = false;
         foreach ($usetextareas as $fieldname => $usetextarea) {
             if (!$usetextarea) {

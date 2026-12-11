@@ -142,6 +142,7 @@ final class item_editor {
         if (!$lock) {
             throw new \moodle_exception('locktimeout');
         }
+        $notify = !$itemid;
         try {
             $transaction = $DB->start_delegated_transaction();
             try {
@@ -158,19 +159,22 @@ final class item_editor {
                     block_exaport_delete_item_content_block($item, $block);
                 }
                 foreach ($plan['changes'] as $change) {
-                    item_content_edit::save($item, $change, $plan['originals'][$change['id']] ?? null, false);
+                    item_content_edit::save($item, $change, $plan['originals'][$change['id']] ?? null, false, $notify);
                 }
                 if ($plan['competenceids'] !== null) {
                     block_exaport_sync_item_competences($item, $plan['competenceids']);
                 }
                 $transaction->allow_commit();
-                return $savedid;
             } catch (\Throwable $exception) {
                 $transaction->rollback($exception);
             }
         } finally {
             $lock->release();
         }
+        if ($notify) {
+            exaport_send_page_category_notifications($item);
+        }
+        return $savedid;
     }
 
     /** Obtain the parent write lock before reading mutable records; caller owns the transaction. */

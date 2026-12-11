@@ -98,6 +98,74 @@ final class item_editor_test extends \advanced_testcase {
         $this->assertSame('Submitted file bytes', reset($files)->get_content());
     }
 
+    public function test_category_notifications_follow_saved_pages_and_new_attachments(): void {
+        global $DB, $USER;
+
+        $categoryowner = $this->getDataGenerator()->create_user();
+        $recipient = $this->getDataGenerator()->create_user();
+        $categoryids = [];
+        foreach (['First Category', 'Second Category'] as $name) {
+            $categoryid = (int)$DB->insert_record('block_exaportcate', [
+                'userid' => $categoryowner->id, 'name' => $name, 'internshare' => 1,
+            ]);
+            $DB->insert_record('block_exaportcatshar', [
+                'catid' => $categoryid, 'userid' => $recipient->id, 'notify' => 1,
+            ]);
+            $categoryids[] = $categoryid;
+        }
+
+        $sink = $this->redirectMessages();
+        try {
+            $save = $this->metadata_save();
+            $itemid = item_editor::commit(0, SITEID, $this->request(null),
+                static function(\stdClass $data) use ($save, $categoryids): int {
+                    $id = $save($data);
+                    item_category_helper::sync_item_categories($id, $categoryids);
+                    return $id;
+                }, false);
+            $item = $DB->get_record('block_exaportitem', ['id' => $itemid], '*', MUST_EXIST);
+            $url = (new \moodle_url('/blocks/exaport/shared_item.php', [
+                'itemid' => $itemid, 'access' => 'portfolio/id/' . $USER->id,
+            ]))->out(false);
+            $messages = $sink->get_messages();
+            $this->assertCount(1, $messages);
+            $this->assertEquals($recipient->id, $messages[0]->useridto);
+            $this->assertSame($url, $messages[0]->fullmessage);
+            $this->assertSame($url, $messages[0]->contexturl);
+            $this->assertSame($item->name, $messages[0]->contexturlname);
+            $this->assertStringContainsString(s($url), $messages[0]->fullmessagehtml);
+            $sink->clear();
+
+            item_editor::commit($itemid, SITEID, $this->request($item, null, ['name' => 'Changed title']), $save, false);
+            $this->assertSame([], $sink->get_messages());
+
+            $first = $this->file_state($this->upload('first.txt', 'First attachment'));
+            $second = $this->file_state($this->upload('second.txt', 'Second attachment'), 'new-second');
+            $request = $this->request($item, ['blocks' => [$first, $second], 'removed' => []]);
+            $this->validate($request);
+            $this->assertSame([], $sink->get_messages());
+            item_editor::commit($itemid, SITEID, $request, $save, false);
+            $this->assertCount(1, $sink->get_messages());
+            $sink->clear();
+
+            [$fileblock, $removeblock] = block_exaport_get_item_content_blocks($itemid);
+            $change = item_content_edit::from_record($fileblock);
+            $change['modified'] = true;
+            $change['files_filemanager'] = (int)$this->upload('renamed.txt', 'First attachment')->get_itemid();
+            $request = $this->request($item, ['blocks' => [$change], 'removed' => [(int)$removeblock->id]]);
+            item_editor::commit($itemid, SITEID, $request, $save, false);
+            $this->assertSame([], $sink->get_messages());
+
+            $change['files_filemanager'] = (int)$this->upload('renamed.txt', 'Replacement content')->get_itemid();
+            $request = $this->request($item, ['blocks' => [$change], 'removed' => []]);
+            item_editor::commit($itemid, SITEID, $request, $save, false);
+            $this->assertCount(1, $sink->get_messages());
+            $this->assertSame($url, $sink->get_messages()[0]->contexturl);
+        } finally {
+            $sink->close();
+        }
+    }
+
     public function test_combined_quota_includes_new_thumbnail_and_new_block(): void {
         global $DB;
         set_config('block_exaport_userquota', 100);

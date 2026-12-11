@@ -103,6 +103,31 @@ final class item_content_page_test extends \advanced_testcase {
         }
     }
 
+    public function test_standalone_file_save_notifies_category_recipients(): void {
+        global $DB, $USER;
+
+        [$itemid, $data] = $this->fixture('file');
+        $categoryid = (int)$DB->insert_record('block_exaportcate', [
+            'userid' => $USER->id, 'name' => 'Shared Category', 'internshare' => 1,
+        ]);
+        $recipient = $this->getDataGenerator()->create_user();
+        $DB->insert_record('block_exaportcatshar', [
+            'catid' => $categoryid, 'userid' => $recipient->id, 'notify' => 1,
+        ]);
+        item_category_helper::sync_item_categories($itemid, [$categoryid]);
+
+        $sink = $this->redirectMessages();
+        try {
+            $this->submit('file', $data);
+            $messages = $sink->get_messages();
+            $this->assertCount(1, $messages);
+            $this->assertEquals($recipient->id, $messages[0]->useridto);
+            $this->assertStringContainsString('/blocks/exaport/shared_item.php', $messages[0]->contexturl);
+        } finally {
+            $sink->close();
+        }
+    }
+
     /**
      * Creating, editing and deleting use the same persistence path for all six types.
      *

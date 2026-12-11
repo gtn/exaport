@@ -182,11 +182,16 @@ final class item_content_edit {
      * Persist one validated block. The caller owns the transaction and original-file guards.
      *
      * This is shared by the main Save and the explicit standalone block-page Save.
+     * Callers may pass a false flag to detect a newly persisted file.
      */
     public static function save(\stdClass $item, array $state, ?\stdClass $block = null,
-            bool $checkquota = true): ?\stdClass {
+            bool $checkquota = true, ?bool &$newattachments = null): ?\stdClass {
         global $DB;
         $state = self::normalise($state, $item, $block, $checkquota);
+        $originalfiles = null;
+        if ($state['type'] === 'file' && $newattachments === false) {
+            $originalfiles = $block ? block_exaport_get_item_content_files((int)$item->userid, (int)$block->id) : [];
+        }
         $block = $block ?: block_exaport_create_content_block((int)$item->id, $state['type'],
             $state['title'], $state['type'] === 'link' ? $state['url'] : '');
         $changes = (object)['id' => $block->id, 'title' => $state['title'], 'timemodified' => time()];
@@ -216,9 +221,24 @@ final class item_content_edit {
             $options['maxbytes'] = 0;
             file_postupdate_standard_filemanager($data, 'files', $options, $context,
                 'block_exaport', 'item_content_file', (int)$block->id);
-            if (!block_exaport_get_item_content_files((int)$item->userid, (int)$block->id)) {
+            $files = block_exaport_get_item_content_files((int)$item->userid, (int)$block->id);
+            if (!$files) {
                 block_exaport_delete_item_content_block($item, $block);
                 return null;
+            }
+            if ($originalfiles !== null) {
+                // File identity can change after a rename. Count bytes rather than records so a
+                // metadata-only edit is silent while an addition or replacement still counts.
+                $originalcounts = array_count_values(array_map(
+                    static fn(\stored_file $file): string => $file->get_contenthash(), $originalfiles));
+                foreach ($files as $file) {
+                    $hash = $file->get_contenthash();
+                    if (empty($originalcounts[$hash])) {
+                        $newattachments = true;
+                        break;
+                    }
+                    $originalcounts[$hash]--;
+                }
             }
         }
         return $DB->get_record('block_exaportitemblock', ['id' => $block->id], '*', MUST_EXIST);

@@ -72,6 +72,7 @@ class restore_exaport_block_structure_step extends restore_structure_step {
         }
 
         // Insert the record.
+        $data->notify_teachers = (int)!empty($data->notify_teachers);
         $newid = $DB->insert_record('block_exaport_course_templ', $data);
         if ($oldparentid > 0 && !$data->pid) {
             $this->pendingparents[$newid] = $oldparentid;

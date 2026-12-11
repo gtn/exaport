@@ -368,6 +368,10 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
             toggleShareToTeachers(id, currentState);
         });
 
+        $('.exaport-distribution').on('change', '[data-action="toggle-notify-teachers"]', function() {
+            submitForm('toggle_notify_teachers', {id: this.dataset.id, notify_teachers: this.checked ? 1 : 0});
+        });
+
         // View event handlers
         $(document).on('click', '[data-action="add-view"]', function(e) {
             e.preventDefault();

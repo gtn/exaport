@@ -81,6 +81,7 @@ class category_template {
                     'id' => $node->id,
                     'name' => $node->name,
                     'share_to_teachers' => isset($node->share_to_teachers) ? $node->share_to_teachers : 0,
+                    'notify_teachers' => !empty($node->notify_teachers),
                     'children' => $children,
                 );
                 $tree[] = $item;
@@ -128,6 +129,7 @@ class category_template {
             $record->name = $node['name'];
             $record->sortorder = $sortorder++;
             $record->share_to_teachers = isset($node['share_to_teachers']) ? $node['share_to_teachers'] : 0;
+            $record->notify_teachers = (int)!empty($node['notify_teachers']);
             $record->timemodified = time();
 
             $newid = $DB->insert_record('block_exaport_course_templ', $record);
@@ -172,6 +174,7 @@ class category_template {
         $normalized = array(
             'name' => $node['name'],
             'share_to_teachers' => isset($node['share_to_teachers']) ? $node['share_to_teachers'] : 0,
+            'notify_teachers' => !empty($node['notify_teachers']),
             'children' => array(),
         );
 

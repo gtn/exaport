@@ -36,7 +36,7 @@ class backup_exaport_block_structure_step extends backup_block_structure_step {
         // Define course template categories (hierarchical structure).
         $course_templates = new backup_nested_element('course_templates');
         $course_template = new backup_nested_element('course_template', array('id'), array(
-            'courseid', 'pid', 'name', 'sortorder', 'share_to_teachers', 'timemodified'
+            'courseid', 'pid', 'name', 'sortorder', 'share_to_teachers', 'notify_teachers', 'timemodified'
         ));
 
         // Define view templates.

@@ -1059,6 +1059,7 @@ $string['capability_required'] = 'Sie haben keine Berechtigung zur Verwaltung vo
 $string['invalid_template_json'] = 'Ungültiges Vorlagen-JSON-Format';
 $string['share_to_teachers'] = 'Umschalten: Geteilte Kategorie';
 $string['share_to_teachers_help'] = 'Zukünftige Erstellungen dieser Kategorie werden diese Kategorien mit den Kurslehrenden dieses Kurses teilen';
+$string['template_notify_teachers'] = 'Lehrende benachrichtigen';
 $string['confirm_distribute_categories_title'] = 'Verteilung bestätigen';
 $string['confirm_distribute_categories_body'] = 'Sind Sie sicher, dass Sie die Kategoriestruktur an alle eingeschriebenen Teilnehmer/innen verteilen möchten? Dies erstellt Kategorien für Teilnehmer/innen, die diese noch nicht haben. Diese Aktion kann nicht rückgängig gemacht werden. Sobald verteilt, werden die Kategorien erstellt.';
 $string['confirm_distribute_views_title'] = 'Verteilung bestätigen';

@@ -3897,6 +3897,10 @@ return [
         'Zukünftige Erstellungen dieser Kategorie werden diese Kategorien mit den Kurslehrenden dieses Kurses teilen',
         'Future creations of this category will share those categories to the course teachers of this course',
     ],
+    'template_notify_teachers' => [
+        'Lehrende benachrichtigen',
+        'Notify teachers',
+    ],
     'confirm_distribute_categories_title' => [
         'Verteilung bestätigen',
         'Confirm Distribution',

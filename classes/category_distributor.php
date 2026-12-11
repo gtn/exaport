@@ -58,9 +58,17 @@ class category_distributor {
      * @param int $pid Parent category ID
      * @param int $courseid Course ID to store on the Category and use for teacher sharing
      * @param bool $share_to_teachers Whether to share to course teachers if newly created
+     * @param bool $notifyteachers Whether to enable notifications on the new teacher shares
      * @return array ['created' => bool, 'categoryid' => int]
      */
-    private static function create_category_if_not_exists($userid, $name, $pid, $courseid = 0, $share_to_teachers = false) {
+    private static function create_category_if_not_exists(
+        $userid,
+        $name,
+        $pid,
+        $courseid = 0,
+        $share_to_teachers = false,
+        bool $notifyteachers = false
+    ) {
         global $DB, $USER;
 
         // Check if exists.
@@ -83,7 +91,7 @@ class category_distributor {
 
         // Share to course teachers if requested (ONLY for newly created categories).
         if ($share_to_teachers && $courseid > 0) {
-            self::share_new_category_to_teachers($categoryid, $courseid);
+            self::share_new_category_to_teachers($categoryid, $courseid, $notifyteachers);
         }
 
         return array('created' => true, 'categoryid' => $categoryid);
@@ -97,9 +105,10 @@ class category_distributor {
      *
      * @param int $categoryid Category ID (must be newly created)
      * @param int $courseid Course ID
+     * @param bool $notifyteachers Whether the template enables notifications for teachers
      * @return void
      */
-    private static function share_new_category_to_teachers($categoryid, $courseid) {
+    private static function share_new_category_to_teachers($categoryid, $courseid, bool $notifyteachers) {
         global $DB;
 
         // Get teachers by role shortname using the existing function.
@@ -111,6 +120,7 @@ class category_distributor {
                 $share = new \stdClass();
                 $share->catid = $categoryid;
                 $share->userid = $teacherid;
+                $share->notify = (int)$notifyteachers;
                 $DB->insert_record('block_exaportcatshar', $share);
             }
         }
@@ -133,7 +143,9 @@ class category_distributor {
 
         foreach ($tree as $node) {
             $share_to_teachers = isset($node['share_to_teachers']) ? $node['share_to_teachers'] : 0;
-            $result = self::create_category_if_not_exists($userid, $node['name'], $parent_catid, $courseid, $share_to_teachers);
+            $result = self::create_category_if_not_exists(
+                $userid, $node['name'], $parent_catid, $courseid, $share_to_teachers, !empty($node['notify_teachers'])
+            );
 
             if ($result['created']) {
                 $stats['created']++;

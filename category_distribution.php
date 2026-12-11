@@ -170,6 +170,20 @@ if ($action === 'toggle_share_to_teachers' && confirm_sesskey()) {
     redirect($url, $message, null, 'success');
 }
 
+if ($action === 'toggle_notify_teachers' && data_submitted()) {
+    require_sesskey();
+    $id = required_param('id', PARAM_INT);
+    $category = category_template::verify_category($id, $courseid);
+    if ($category->share_to_teachers && !get_config('block_exaport', 'alwaysnotifywhenshare')) {
+        $DB->update_record('block_exaport_course_templ', (object)[
+            'id' => $id,
+            'notify_teachers' => (int)required_param('notify_teachers', PARAM_BOOL),
+            'timemodified' => time(),
+        ]);
+    }
+    redirect($url, get_string('changessaved'), null, 'success');
+}
+
 // View template actions.
 if ($action === 'load_view_template' && confirm_sesskey()) {
     $template_name = required_param('template_name', PARAM_TEXT);

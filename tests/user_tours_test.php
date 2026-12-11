@@ -283,7 +283,8 @@ final class user_tours_test extends \advanced_testcase {
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(task\register_user_tours::class));
         $this->runAdhocTasks(task\register_user_tours::class);
         $this->assertCount(2, $this->guides());
-        $this->assertSame('2026120401', get_config('block_exaport', 'version'));
+        // Later unrelated upgrades may move past the User tours savepoint.
+        $this->assertGreaterThanOrEqual(2026120401, (int)get_config('block_exaport', 'version'));
     }
 
     public function test_queued_registration_task_is_idempotent(): void {

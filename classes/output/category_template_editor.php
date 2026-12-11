@@ -145,6 +145,9 @@ final class category_template_editor {
             // Actions.
             $content = $url ? html_writer::div($name . self::render_actions($node, $url, $allowsharing),
                 'd-flex flex-wrap align-items-center justify-content-between gap-2') : $name;
+            if ($url && $allowsharing && !get_config('block_exaport', 'alwaysnotifywhenshare')) {
+                $content .= self::render_notify_teachers($node);
+            }
             // Render children.
             if (!empty($node['children'])) {
                 $content .= self::render_tree($node['children'], $url, $allowsharing, true);
@@ -189,6 +192,27 @@ final class category_template_editor {
             ]);
         }
         return html_writer::div($html, 'd-flex flex-wrap gap-1', ['role' => 'group']);
+    }
+
+    /**
+     * Render the notification preference for new teacher shares of this Category.
+     *
+     * @param array $node Template node.
+     * @return string HTML for the notification checkbox.
+     */
+    private static function render_notify_teachers(array $node): string {
+        $id = (int)$node['id'];
+        $inputid = 'exaport-notify-teachers-' . $id;
+        $attributes = ['id' => $inputid, 'type' => 'checkbox', 'class' => 'form-check-input',
+            'data-action' => 'toggle-notify-teachers', 'data-id' => $id];
+        if (empty($node['share_to_teachers'])) {
+            $attributes['disabled'] = 'disabled';
+        } else if (!empty($node['notify_teachers'])) {
+            $attributes['checked'] = 'checked';
+        }
+        $label = html_writer::tag('label', get_string('template_notify_teachers', 'block_exaport'),
+            ['for' => $inputid, 'class' => 'form-check-label']);
+        return html_writer::div(html_writer::empty_tag('input', $attributes) . $label, 'form-check mt-1');
     }
 
     /**

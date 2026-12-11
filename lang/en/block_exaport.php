@@ -1095,6 +1095,7 @@ $string['capability_required'] = 'You do not have permission to manage preset st
 $string['invalid_template_json'] = 'Invalid template JSON format';
 $string['share_to_teachers'] = 'Toggle: Shared Category';
 $string['share_to_teachers_help'] = 'Future creations of this category will share those categories to the course teachers of this course';
+$string['template_notify_teachers'] = 'Notify teachers';
 $string['confirm_distribute_categories_title'] = 'Confirm Distribution';
 $string['confirm_distribute_categories_body'] = 'Are you sure you want to distribute the category structure to all enrolled students? This will create categories for students who do not already have them. This action cannot be undone. Once distributed, the categories are created.';
 $string['confirm_distribute_views_title'] = 'Confirm Distribution';

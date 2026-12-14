@@ -1,3 +1,9 @@
+### v5.2 (2026121400) ###
+* Added Save and notify for Pages shared directly or through a Category. Regular saves stay quiet. Notifications name the saved Page and link directly to it.
+* Added a Notify teachers option to course Category presets for newly distributed Categories.
+* Updated Always notify when sharing to apply to existing shares. Individual notification preferences take effect again when the setting is turned off.
+* Added editing for owned Categories from Flat My Portfolio, with active filters restored after Save or Cancel.
+
 ### v5.2 (2026120700) ###
 * Added optional PDF export from My Portfolio and shared Categories, with a preview and a single merged download.
 * Added an optional Upload a file shortcut that starts a Page with its title and attachment filled in. Updated the My Portfolio help and tour.

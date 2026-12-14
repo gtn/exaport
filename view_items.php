@@ -1079,7 +1079,8 @@ foreach ($items as $item) {
             $icons .= block_exaport_render_share_icon($share);
             if ((int)$item->userid === (int)$USER->id) {
                 $itemurl = $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid . '&id=' . $item->id;
-                $icons .= ' ' . block_exaport_render_portfolio_details_action($itemurl . '&action=edit', 'edit');
+                $editurl = $itemurl . '&action=edit' . ($categoryid > 0 ? '&categoryid=' . $categoryid : '');
+                $icons .= ' ' . block_exaport_render_portfolio_details_action($editurl, 'edit');
                 if (block_exaport_item_is_editable($item->id)) {
                     $icons .= ' ' . block_exaport_render_portfolio_details_action(
                         $itemurl . '&action=delete&categoryid=' . $categoryid, 'delete'
@@ -1731,8 +1732,9 @@ function block_exaport_artefact_template_tile($item, $courseid, $type, $category
                 $cattype = '&cattype=shared';
             }
             if ($item->userid == $USER->id) { // only for self!
+                $editcontext = $type === 'mine' && $categoryid > 0 ? '&categoryid=' . $categoryid : $cattype;
                 $itemContent .= '<a href="' . $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid . '&id=' . $item->id .
-                    '&action=edit' . $cattype . '">'
+                    '&action=edit' . $editcontext . '">'
                     . block_exaport_fontawesome_icon('pen-to-square', 'regular', 1)
                     //                                    .'<img src="pix/edit.png" alt="file">'
                     . '</a>';

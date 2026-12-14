@@ -51,7 +51,7 @@ class item_card extends card {
      * @param \stdClass $item            The artefact/item record.
      * @param int       $courseid        The course id.
      * @param string    $type            Access type, e.g. 'mine' or 'shared'.
-     * @param int       $categoryid      The current category id (used for delete URL).
+     * @param int       $categoryid      The current category id for action URLs.
      * @param \stdClass $currentcategory The currently active category.
      * @param bool      $showcategories  Whether to show category badge chips.
      */
@@ -97,6 +97,7 @@ class item_card extends card {
         }
 
         $cattype      = ($type == 'shared') ? '&cattype=shared' : '';
+        $editcontext  = $type === 'mine' && $categoryid > 0 ? '&categoryid=' . $categoryid : $cattype;
         $isownitem    = ($item->userid == $USER->id);
         $commentcount = (int)($item->comments ?? 0);
         $thumbnailaccess = '';
@@ -142,7 +143,7 @@ class item_card extends card {
             'pageownericon' => $item->pageownericon ?? '',
             'isownitem'     => $isownitem,
             'editurl'       => $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
-                               . '&id=' . $item->id . '&action=edit' . $cattype,
+                               . '&id=' . $item->id . '&action=edit' . $editcontext,
             'deleteurl'     => $CFG->wwwroot . '/blocks/exaport/item.php?courseid=' . $courseid
                                . '&id=' . $item->id . '&action=delete&categoryid=' . $categoryid . $cattype,
             'hascomments'   => $commentcount > 0,

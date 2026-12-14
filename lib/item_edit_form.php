@@ -125,7 +125,7 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
         $mform->addElement('autocomplete', 'categoryids', get_string("category", "block_exaport"), array(), ['multiple' => true]);
         $mform->setType('categoryids', PARAM_SEQUENCE);
         $mform->setDefault('categoryids', []);
-        $this->category_select_setup($this->_customdata['cattype'], $this->_customdata['catid']);
+        $categoryids = $this->category_select_setup($this->_customdata['cattype'], $this->_customdata['catid']);
         $mform->add_exaport_help_button('categoryids', 'forms.item.categoryid');
 
 
@@ -374,7 +374,11 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
                 get_string('saveandkeepediting', 'block_exaport')
             );
             if ($pendingeditor) {
-                $buttonarray[] = $mform->createElement('submit', 'saveandnotify', get_string('saveitemandnotify', 'block_exaport'));
+                $buttonarray[] = $mform->createElement('submit', 'saveandnotify',
+                    get_string('saveitemandnotify', 'block_exaport'), ['hidden' => 'hidden']);
+                $PAGE->requires->js_call_amd('block_exaport/item_notifications', 'init', [
+                    $this->get_notifying_category_ids($categoryids),
+                ]);
             }
             $buttonarray[] = $mform->createElement('cancel');
             $mform->addGroup($buttonarray, 'buttonar', '', [' '], false);
@@ -465,6 +469,13 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
         $this->_form->setElementError('editorcontent', $message);
     }
 
+    /**
+     * Populate the Category picker and return its option IDs.
+     *
+     * @param string $categorytype The Category scope of the editor.
+     * @param int $selectedcat The selected Category in a shared editor.
+     * @return int[] The available Category IDs, including the portfolio root.
+     */
     public function category_select_setup($categorytype = '', $selectedcat = 0) {
         global $CFG, $USER, $DB;
         $mform = &$this->_form;
@@ -498,6 +509,41 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
             $categories = $categories + rek_category_select_setup($outercategories, " ", $categories);
         }
         $categorysselect->loadArray($categories);
+        return array_keys($categories);
+    }
+
+    /**
+     * Find selectable Categories with a configured notification audience for the editor button.
+     *
+     * @param int[] $categoryids The Category options in the editor.
+     * @return int[] Category IDs. Delivery still checks saved shares and each recipient.
+     */
+    private function get_notifying_category_ids(array $categoryids): array {
+        global $DB;
+
+        $categoryids = array_diff($categoryids, [0]);
+        if (!$categoryids) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($categoryids);
+        $params[] = (int)(bool)get_config('block_exaport', 'alwaysnotifywhenshare');
+        $groups = block_exaport_sharegroups_enabled() ? " OR EXISTS (
+            SELECT 1
+              FROM {block_exaportcatgroupshar} g
+              JOIN {cohort_members} m ON m.cohortid = g.groupid
+             WHERE g.catid = c.id)" : '';
+
+        return $DB->get_fieldset_sql("
+            SELECT c.id
+              FROM {block_exaportcate} c
+             WHERE c.id $insql
+                   AND c.internshare = 1
+                   AND (EXISTS (
+                       SELECT 1
+                         FROM {block_exaportcatshar} s
+                        WHERE s.catid = c.id AND (s.notify <> 0 OR ? = 1)
+                   ) $groups)", $params);
     }
 
 }

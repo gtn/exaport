@@ -2603,6 +2603,18 @@ return [
         '{$a->sendername} hat die mit Ihnen geteilte Seite "{$a->title}" aktualisiert.',
         '{$a->sendername} updated the Page "{$a->title}" shared with you.',
     ],
+    'page_notification_category' => [
+        '{$a->sendername} hat die Seite „{$a->page}“ in der geteilten Kategorie „{$a->category}“ gespeichert.',
+        '{$a->sendername} saved the Page "{$a->page}" in the shared Category "{$a->category}".',
+    ],
+    'page_notification_direct' => [
+        '{$a->sendername} hat die mit Ihnen geteilte Seite „{$a->page}“ gespeichert.',
+        '{$a->sendername} saved the Page "{$a->page}", which is shared with you.',
+    ],
+    'page_notification_open' => [
+        'Seite öffnen',
+        'Open Page',
+    ],
     'page_notification_no_recipients' => [
         'Die Seite wurde gespeichert. Es gibt keine Empfänger/innen für die Benachrichtigung.',
         'The Page was saved. There were no eligible recipients to notify.',

@@ -142,7 +142,8 @@ final class item_editor_test extends \advanced_testcase {
             $url = (new \moodle_url('/blocks/exaport/shared_item.php', [
                 'itemid' => $itemid, 'access' => 'portfolio/id/' . $USER->id,
             ]))->out(false);
-            item_editor::commit($itemid, SITEID, $this->request($item, null, ['name' => 'Changed title']), $save, false);
+            $title = 'Evidence & <review>';
+            item_editor::commit($itemid, SITEID, $this->request($item, null, ['name' => $title]), $save, false);
             $this->assertSame([], $sink->get_messages());
 
             $now = time();
@@ -164,10 +165,15 @@ final class item_editor_test extends \advanced_testcase {
             $messages = $sink->get_messages();
             $this->assertEqualsCanonicalizing([$recipient->id, $direct->id, $groupmember->id], array_column($messages, 'useridto'));
             foreach ($messages as $message) {
-                $this->assertSame($url, $message->fullmessage);
+                $body = get_string($message->useridto == $recipient->id ? 'page_notification_category' : 'page_notification_direct',
+                    'block_exaport', (object)['sendername' => fullname($USER), 'page' => $title, 'category' => 'First Category']);
+                $this->assertSame($body . "\n\n" . $url, $message->fullmessage);
+                $this->assertEquals(FORMAT_PLAIN, $message->fullmessageformat);
+                $this->assertSame($body, $message->smallmessage);
                 $this->assertSame($url, $message->contexturl);
-                $this->assertSame('Changed title', $message->contexturlname);
-                $this->assertStringContainsString(s($url), $message->fullmessagehtml);
+                $this->assertSame($title, $message->contexturlname);
+                $this->assertSame('<p>' . s($body) . '</p><p><a href="' . s($url) . '">' .
+                    get_string('page_notification_open', 'block_exaport') . '</a></p>', $message->fullmessagehtml);
             }
             $sink->clear();
 

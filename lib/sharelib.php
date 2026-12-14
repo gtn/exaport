@@ -703,9 +703,11 @@ namespace {
      * @param string $subject       Notification subject string.
      * @param string $url           Full URL to include in the notification body.
      * @param string|null $contexturlname Name of the linked notification resource, if any.
+     * @param string|null $body Plain text to include above the resource link, if any.
      * @return bool|null Whether Moodle accepted the notification, or null if the recipient cannot use Exaport.
      */
-    function exaport_send_notification($notifyuserid, $name, $subject, $url, ?string $contexturlname = null): ?bool {
+    function exaport_send_notification($notifyuserid, $name, $subject, $url, ?string $contexturlname = null,
+            ?string $body = null): ?bool {
         global $USER, $DB;
 
         $recipient = $DB->get_record('user', ['id' => $notifyuserid, 'deleted' => 0, 'suspended' => 0]);
@@ -720,15 +722,16 @@ namespace {
         $notificationdata->userfrom = $USER;
         $notificationdata->userto = $recipient;
         $notificationdata->subject = $subject;
-        $notificationdata->fullmessage = $url;
-        $notificationdata->fullmessageformat = FORMAT_HTML;
-        $notificationdata->fullmessagehtml = '<a href="' . $url . '">' . $url . '</a>';
-        $notificationdata->smallmessage = '';
+        $notificationdata->fullmessage = $body === null ? $url : $body . "\n\n" . $url;
+        $notificationdata->fullmessageformat = $body === null ? FORMAT_HTML : FORMAT_PLAIN;
+        $notificationdata->fullmessagehtml = $body === null ? html_writer::link($url, s($url))
+            : html_writer::tag('p', s($body)) . html_writer::tag('p',
+                html_writer::link($url, get_string('page_notification_open', 'block_exaport')));
+        $notificationdata->smallmessage = $body ?? '';
         $notificationdata->notification = 1;
         if ($contexturlname !== null) {
             $notificationdata->contexturl = $url;
             $notificationdata->contexturlname = $contexturlname;
-            $notificationdata->fullmessagehtml = html_writer::link($url, s($url));
         }
         return (bool)message_send($notificationdata);
     }
@@ -806,11 +809,17 @@ namespace {
         ]))->out(false);
 
         foreach ($recipients as $userid => $categoryname) {
-            $subject = get_string($categoryname === null ? 'i_updated_page' : 'i_updated_category', 'block_exaport', (object)[
-                'sendername' => fullname($USER), 'title' => $categoryname ?? $item->name,
-            ]);
+            $details = (object)[
+                'sendername' => fullname($USER),
+                'title' => $categoryname ?? $item->name,
+                'page' => $item->name,
+                'category' => $categoryname,
+            ];
+            $subject = get_string($categoryname === null ? 'i_updated_page' : 'i_updated_category', 'block_exaport', $details);
+            $body = get_string($categoryname === null ? 'page_notification_direct' : 'page_notification_category',
+                'block_exaport', $details);
             $provider = $categoryname === null ? 'sharing' : 'categoryupdated';
-            $sent = exaport_send_notification($userid, $provider, $subject, $url, $item->name);
+            $sent = exaport_send_notification($userid, $provider, $subject, $url, $item->name, $body);
             if ($sent !== null) {
                 $results[$sent ? 'sent' : 'failed']++;
             }

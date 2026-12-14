@@ -3763,8 +3763,8 @@ return [
         'Starter Collection Templates',
     ],
     'settings_starter_view_templates_description' => [
-        'JSON-Array von Starter-Sammelmappen-Vorlagen. Jede Vorlage muss "name" und den technischen Schlüssel "views" (Array von Sammelmappe-Objekten mit name, description und share_to_teachers) haben.',
-        'JSON array of starter collection templates. Each template must have "name" and the technical key "views" (array of collection objects with name, description, and share_to_teachers).',
+        'JSON-Array von Starter-Sammelmappen-Vorlagen. Jede Vorlage muss "name" und den technischen Schlüssel "views" (Array von Sammelmappen-Objekten mit name, description, share_to_teachers und optional notify_teachers) haben.',
+        'JSON array of starter collection templates. Each template must have "name" and the technical key "views" (array of collection objects with name, description, share_to_teachers, and optional notify_teachers).',
     ],
     'category_distribution' => [
         'Struktur vorgeben',
@@ -3930,6 +3930,14 @@ return [
         'Zukünftige Erstellungen dieser Kategorie werden diese Kategorien mit den Kurslehrenden dieses Kurses teilen',
         'Future creations of this category will share those categories to the course teachers of this course',
     ],
+    'share_view_to_teachers' => [
+        'Umschalten: Geteilte Sammelmappe',
+        'Toggle: Shared Collection',
+    ],
+    'share_view_to_teachers_help' => [
+        'Sammelmappen, die aus dieser Vorlage erstellt werden, mit den Kurslehrenden teilen.',
+        'Share Collections created from this template with the course teachers.',
+    ],
     'template_notify_teachers' => [
         'Lehrende benachrichtigen',
         'Notify teachers',
@@ -3937,6 +3945,10 @@ return [
     'template_notify_teachers_help' => [
         'Kurslehrende erhalten eine Benachrichtigung, wenn Lernende in dieser geteilten Kategorie „Speichern und Benachrichtigung senden“ wählen.',
         'Notify the course teachers when a student chooses Save and notify on a Page in this shared Category.',
+    ],
+    'view_template_notify_teachers_help' => [
+        'Kurslehrende erhalten eine Benachrichtigung, wenn Lernende in der geteilten Sammelmappe „Sammelmappe speichern und Benachrichtigungen senden“ wählen.',
+        'Notify the course teachers when a student chooses “Save collection and send notifications” in the shared Collection.',
     ],
     'confirm_distribute_categories_title' => [
         'Verteilung bestätigen',

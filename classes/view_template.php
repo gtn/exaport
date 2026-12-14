@@ -104,6 +104,7 @@ class view_template {
             $record->name = $view['name'];
             $record->description = isset($view['description']) ? $view['description'] : '';
             $record->share_to_teachers = isset($view['share_to_teachers']) ? $view['share_to_teachers'] : 0;
+            $record->notify_teachers = (int)!empty($view['notify_teachers']);
             $record->sortorder = $sortorder++;
             $record->timemodified = time();
 
@@ -311,27 +312,6 @@ class view_template {
         }
 
         $view->description = $description;
-        $view->timemodified = time();
-
-        return $DB->update_record('block_exaport_view_templ', $view);
-    }
-
-    /**
-     * Toggle share_to_teachers setting for a view
-     *
-     * @param int $viewid View template ID
-     * @param bool $share Whether to share to teachers
-     * @return bool Success
-     */
-    public static function toggle_share_to_teachers($viewid, $share) {
-        global $DB;
-
-        $view = $DB->get_record('block_exaport_view_templ', array('id' => $viewid));
-        if (!$view) {
-            return false;
-        }
-
-        $view->share_to_teachers = $share ? 1 : 0;
         $view->timemodified = time();
 
         return $DB->update_record('block_exaport_view_templ', $view);

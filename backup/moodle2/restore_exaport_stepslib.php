@@ -102,6 +102,7 @@ class restore_exaport_block_structure_step extends restore_structure_step {
         $data->courseid = $this->get_courseid();
 
         // Insert the record.
+        $data->notify_teachers = (int)!empty($data->notify_teachers);
         $newid = $DB->insert_record('block_exaport_view_templ', $data);
 
         // Child template blocks use this mapping when restoring.

@@ -19,7 +19,7 @@ final class backup_restore_test extends \advanced_testcase {
             'with users' => [true, false],
             'without users' => [false, false],
             'ignore development archive items' => [true, true],
-            'legacy template without layout' => [false, false, true],
+            'legacy template without layout or notifications' => [false, false, true],
         ];
     }
 
@@ -28,7 +28,7 @@ final class backup_restore_test extends \advanced_testcase {
      *
      * @param bool $includeusers Whether to include course users in the backup
      * @param bool $additempayload Whether to include a historical personal-item payload
-     * @param bool $legacylayout Whether to simulate a backup without template layout and blocks
+     * @param bool $legacylayout Whether to simulate a backup without template layout, blocks and notification choices
      * @dataProvider course_backup_cases
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('course_backup_cases')]
@@ -60,7 +60,7 @@ final class backup_restore_test extends \advanced_testcase {
         ]);
         $templateid = $DB->insert_record('block_exaport_view_templ', (object)[
             'courseid' => $course->id, 'name' => 'View template', 'description' => 'Course collection',
-            'sortorder' => 6, 'share_to_teachers' => 1, 'layout' => 5, 'timemodified' => 202,
+            'sortorder' => 6, 'share_to_teachers' => 1, 'notify_teachers' => 1, 'layout' => 5, 'timemodified' => 202,
         ]);
         view_template::save_blocks($templateid, [
             ['type' => 'headline', 'text' => 'Learning goals', 'positionx' => 1, 'positiony' => 1],
@@ -158,10 +158,8 @@ final class backup_restore_test extends \advanced_testcase {
 
         if ($legacylayout) {
             $xml = file_get_contents($populatedxmlpath);
-            file_put_contents(
-                $populatedxmlpath,
-                preg_replace('~<layout>.*?</layout>|<template_blocks>.*?</template_blocks>~s', '', $xml)
-            );
+            $legacyfields = '~<layout>.*?</layout>|<template_blocks>.*?</template_blocks>|<notify_teachers>.*?</notify_teachers>~s';
+            file_put_contents($populatedxmlpath, preg_replace($legacyfields, '', $xml));
         }
 
         $restore = new \restore_controller($tempname, $destination->id, \backup::INTERACTIVE_NO,
@@ -189,6 +187,8 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertSame('View template', $view->name);
         $this->assertSame('Course collection', $view->description);
         $this->assertEquals(6, $view->sortorder);
+        $this->assertEquals(1, $view->share_to_teachers);
+        $this->assertSame($legacylayout ? 0 : 1, (int)$view->notify_teachers);
         if ($legacylayout) {
             $this->assertNull($view->layout);
             $this->assertSame([], view_template::get_blocks($view->id));

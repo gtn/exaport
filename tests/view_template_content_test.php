@@ -119,6 +119,56 @@ final class view_template_content_test extends \advanced_testcase {
         $this->assertSame(6, $DB->count_records('block_exaportviewblock'));
     }
 
+    public function test_distribution_seeds_teacher_notification_preferences_silently(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $student = $generator->create_user();
+        $teacher = $generator->create_user();
+        $otherteacher = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $generator->role_assign('teacher', $student->id, \context_course::instance($course->id));
+        $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $generator->enrol_user($otherteacher->id, $othercourse->id, 'editingteacher');
+        $this->setUser($teacher);
+
+        set_config('starter_view_templates', json_encode([[
+            'name' => 'Teacher sharing',
+            'views' => [
+                ['name' => 'Feedback', 'share_to_teachers' => true, 'notify_teachers' => true],
+                ['name' => 'Reference', 'share_to_teachers' => true],
+                ['name' => 'Private', 'notify_teachers' => true],
+            ],
+        ]], JSON_THROW_ON_ERROR), 'block_exaport');
+        $this->assertTrue(view_template::load_starter_template($course->id, 'Teacher sharing'));
+        $templates = view_template::get_course_template($course->id);
+        set_config('alwaysnotifywhenshare', 1, 'block_exaport');
+
+        $sink = $this->redirectMessages();
+        try {
+            $stats = view_distributor::distribute_to_course($course->id);
+            $this->assertSame(3, $stats['created']);
+            $this->assertCount(0, $sink->get_messages());
+        } finally {
+            $sink->close();
+        }
+
+        $viewids = $DB->get_records_menu('block_exaportview', ['userid' => $student->id], '', 'name, id');
+        $shares = static fn(string $name): array => array_map('intval', $DB->get_records_menu(
+            'block_exaportviewshar', ['viewid' => $viewids[$name]], '', 'userid, notify'
+        ));
+        $this->assertSame([$teacher->id => 1], $shares('Feedback'));
+        $this->assertSame([$teacher->id => 0], $shares('Reference'));
+        $this->assertSame([], $shares('Private'));
+
+        set_config('alwaysnotifywhenshare', 0, 'block_exaport');
+        $DB->set_field('block_exaport_view_templ', 'notify_teachers', 0, ['id' => $templates[0]->id]);
+        $this->assertSame(3, view_distributor::distribute_to_course($course->id)['skipped']);
+        $this->assertSame([$teacher->id => 1], $shares('Feedback'));
+    }
+
     public function test_invalid_blocks_leave_stored_content_unchanged(): void {
         $this->resetAfterTest();
         [$course, $id] = $this->template();

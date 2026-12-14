@@ -23,7 +23,7 @@ use moodle_url;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Renders the Category template controls shared by course and site distribution.
+ * Renders Category templates and shared teacher controls for course templates.
  *
  * @package block_exaport
  * @copyright 2026 GTN - Global Training Network GmbH <office@gtn-solutions.com>
@@ -180,37 +180,59 @@ final class category_template_editor {
 
         // Share to teachers toggle button.
         if ($allowsharing) {
-            $isshared = !empty($node['share_to_teachers']);
-            $share = html_writer::tag('button', get_string('share_to_teachers', 'block_exaport'), [
-                'type' => 'button',
-                'class' => 'btn btn-sm ' . ($isshared ? 'btn-warning' : 'btn-outline-warning'),
-                'data-action' => 'toggle-share', 'data-id' => $id, 'data-shared' => $isshared ? '1' : '0',
-                'aria-pressed' => $isshared ? 'true' : 'false',
-                'title' => get_string('share_to_teachers_help', 'block_exaport'),
-            ]);
-            if (get_config('block_exaport', 'alwaysnotifywhenshare')) {
-                $html .= $share;
-            } else {
-                $notify = $isshared && !empty($node['notify_teachers']);
-                $attributes = [
-                    'type' => 'submit',
-                    'class' => 'btn btn-sm ' . ($notify ? 'btn-warning' : 'btn-outline-warning'),
-                    'aria-pressed' => $notify ? 'true' : 'false',
-                    'title' => get_string('template_notify_teachers_help', 'block_exaport'),
-                ];
-                if (!$isshared) {
-                    $attributes['disabled'] = 'disabled';
-                }
-                $toggle = html_writer::tag('button', get_string('template_notify_teachers', 'block_exaport'), $attributes);
-                $group = html_writer::div($share . $toggle, 'btn-group', [
-                    'role' => 'group', 'aria-label' => get_string('share', 'block_exaport'),
-                ]);
-                $html .= self::post_form($url, 'toggle_notify_teachers', $group, [
-                    'id' => $id, 'notify_teachers' => (int)!$notify,
-                ]);
-            }
+            $html .= self::render_teacher_sharing($url, $id, !empty($node['share_to_teachers']), !empty($node['notify_teachers']));
         }
         return html_writer::div($html, 'd-flex flex-wrap gap-1', ['role' => 'group']);
+    }
+
+    /**
+     * Render the teacher-sharing buttons for a Category or Collection template.
+     *
+     * @param moodle_url $url Form action URL.
+     * @param int $id Template record ID.
+     * @param bool $isshared Whether new copies are shared with course teachers.
+     * @param bool $notifyteachers The saved notification preference.
+     * @param bool $isview Whether this is a Collection template.
+     * @return string HTML for the sharing buttons.
+     */
+    public static function render_teacher_sharing(
+        moodle_url $url,
+        int $id,
+        bool $isshared,
+        bool $notifyteachers,
+        bool $isview = false
+    ): string {
+        $sharekey = $isview ? 'share_view_to_teachers' : 'share_to_teachers';
+        $share = html_writer::tag('button', get_string($sharekey, 'block_exaport'), [
+            'type' => 'button',
+            'class' => 'btn btn-sm ' . ($isshared ? 'btn-warning' : 'btn-outline-warning'),
+            'data-action' => $isview ? 'toggle-view-share' : 'toggle-share',
+            'data-id' => $id,
+            'data-shared' => $isshared ? '1' : '0',
+            'aria-pressed' => $isshared ? 'true' : 'false',
+            'title' => get_string($sharekey . '_help', 'block_exaport'),
+        ]);
+        if (get_config('block_exaport', 'alwaysnotifywhenshare')) {
+            return $share;
+        }
+
+        $notify = $isshared && $notifyteachers;
+        $attributes = [
+            'type' => 'submit',
+            'class' => 'btn btn-sm ' . ($notify ? 'btn-warning' : 'btn-outline-warning'),
+            'aria-pressed' => $notify ? 'true' : 'false',
+            'title' => get_string($isview ? 'view_template_notify_teachers_help' : 'template_notify_teachers_help', 'block_exaport'),
+        ];
+        if (!$isshared) {
+            $attributes['disabled'] = 'disabled';
+        }
+        $toggle = html_writer::tag('button', get_string('template_notify_teachers', 'block_exaport'), $attributes);
+        $group = html_writer::div($share . $toggle, 'btn-group', [
+            'role' => 'group', 'aria-label' => get_string('share', 'block_exaport'),
+        ]);
+        return self::post_form($url, $isview ? 'toggle_view_notify_teachers' : 'toggle_notify_teachers', $group, [
+            'id' => $id, 'notify_teachers' => (int)!$notify,
+        ]);
     }
 
     /**

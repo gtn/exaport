@@ -54,6 +54,7 @@ class view_distributor {
      * @param string $description View description
      * @param int $courseid Course ID (for teacher sharing)
      * @param bool $share_to_teachers Whether to share to course teachers if newly created
+     * @param bool $notifyteachers Whether to enable notifications on the new teacher shares
      * @param int|null $layout Layout ID, or null to use the distribution default
      * @param array $blocks Template blocks to copy into the new view
      * @return array ['created' => bool, 'viewid' => int]
@@ -64,6 +65,7 @@ class view_distributor {
         $description,
         $courseid = 0,
         $share_to_teachers = false,
+        bool $notifyteachers = false,
         $layout = null,
         array $blocks = []
     ) {
@@ -102,8 +104,15 @@ class view_distributor {
 
         // Share to course teachers if requested (ONLY for newly created views).
         if ($share_to_teachers && $courseid > 0) {
-            // Use existing function.
-            block_exaport_share_view_to_teachers($viewid);
+            // Distribution may run in an enrolment task without a course in the HTTP request.
+            $teacherids = block_exaport_get_course_teachers_by_courseid($courseid, false);
+            foreach (array_diff($teacherids, [$userid]) as $teacherid) {
+                $DB->insert_record('block_exaportviewshar', [
+                    'viewid' => $viewid,
+                    'userid' => $teacherid,
+                    'notify' => (int)$notifyteachers,
+                ]);
+            }
         }
 
         $transaction->allow_commit();
@@ -128,7 +137,8 @@ class view_distributor {
                 $view->name,
                 $view->description,
                 $courseid,
-                $view->share_to_teachers,
+                !empty($view->share_to_teachers),
+                !empty($view->notify_teachers),
                 $view->layout ?? null,
                 $view->blocks ?? (!empty($view->id) ? view_template::get_blocks((int)$view->id) : [])
             );

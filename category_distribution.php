@@ -241,16 +241,21 @@ if ($action === 'remove_view' && confirm_sesskey()) {
     redirect($url, $message, null, 'success');
 }
 
-if ($action === 'toggle_view_share' && confirm_sesskey()) {
-    $id = required_param('id', PARAM_INT);
-    $share_to_teachers = required_param('share_to_teachers', PARAM_INT);
-
+if (in_array($action, ['toggle_view_share', 'toggle_view_notify_teachers'], true) && data_submitted()) {
+    require_sesskey();
     // Verify view belongs to this course.
-    view_template::verify_view($id, $courseid);
-
-    view_template::toggle_share_to_teachers($id, $share_to_teachers);
-    $message = get_string('changessaved');
-    redirect($url, $message, null, 'success');
+    $view = $DB->get_record('block_exaport_view_templ', ['id' => required_param('id', PARAM_INT), 'courseid' => $courseid],
+        'id, share_to_teachers', MUST_EXIST);
+    $changes = (object)['id' => $view->id, 'timemodified' => time()];
+    if ($action === 'toggle_view_share') {
+        $changes->share_to_teachers = (int)required_param('share_to_teachers', PARAM_BOOL);
+    } else if ($view->share_to_teachers && !get_config('block_exaport', 'alwaysnotifywhenshare')) {
+        $changes->notify_teachers = (int)required_param('notify_teachers', PARAM_BOOL);
+    } else {
+        redirect($url);
+    }
+    $DB->update_record('block_exaport_view_templ', $changes);
+    redirect($url, get_string('changessaved'), null, 'success');
 }
 
 if ($action === 'distribute_views_now' && confirm_sesskey()) {
@@ -457,12 +462,9 @@ function block_exaport_render_view_template_list($views, $url) {
             get_string('remove_view', 'block_exaport') . '</a>';
 
         // Share to teachers toggle button.
-        $is_shared = isset($view->share_to_teachers) && $view->share_to_teachers;
-        $share_class = $is_shared ? 'btn-warning' : 'btn-outline-warning';
-        echo '<button type="button" class="btn btn-sm ' . $share_class . '" ' .
-            'data-action="toggle-view-share" data-id="' . $view->id . '" data-shared="' . ($is_shared ? '1' : '0') . '" ' .
-            'title="' . s(get_string('share_to_teachers_help', 'block_exaport')) . '">' .
-            get_string('share_to_teachers', 'block_exaport') . '</button>';
+        echo category_template_editor::render_teacher_sharing(
+            $url, (int)$view->id, !empty($view->share_to_teachers), !empty($view->notify_teachers), true
+        );
 
         echo '</div>';
         echo '</div>';

@@ -1695,5 +1695,14 @@ function xmldb_block_exaport_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026120702, 'exaport');
     }
 
+    if ($oldversion < 2026121402) {
+        $table = new xmldb_table('block_exaport_view_templ');
+        $field = new xmldb_field('notify_teachers', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'share_to_teachers');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_block_savepoint(true, 2026121402, 'exaport');
+    }
+
     return $result;
 }

@@ -526,24 +526,30 @@ class block_exaport_item_edit_form extends block_exaport_moodleform {
             return [];
         }
 
-        [$insql, $params] = $DB->get_in_or_equal($categoryids);
-        $params[] = (int)(bool)get_config('block_exaport', 'alwaysnotifywhenshare');
+        $alwaysnotify = (int)(bool)get_config('block_exaport', 'alwaysnotifywhenshare');
         $groups = block_exaport_sharegroups_enabled() ? " OR EXISTS (
             SELECT 1
               FROM {block_exaportcatgroupshar} g
               JOIN {cohort_members} m ON m.cohortid = g.groupid
              WHERE g.catid = c.id)" : '';
 
-        return $DB->get_fieldset_sql("
-            SELECT c.id
-              FROM {block_exaportcate} c
-             WHERE c.id $insql
-                   AND c.internshare = 1
-                   AND (EXISTS (
-                       SELECT 1
-                         FROM {block_exaportcatshar} s
-                        WHERE s.catid = c.id AND (s.notify <> 0 OR ? = 1)
-                   ) $groups)", $params);
+        $notifyingids = [];
+        // Keep each IN clause within the limit supported by older Moodle databases.
+        foreach (array_chunk($categoryids, 1000) as $ids) {
+            [$insql, $params] = $DB->get_in_or_equal($ids);
+            $params[] = $alwaysnotify;
+            $notifyingids = array_merge($notifyingids, $DB->get_fieldset_sql("
+                SELECT c.id
+                  FROM {block_exaportcate} c
+                 WHERE c.id $insql
+                       AND c.internshare = 1
+                       AND (EXISTS (
+                           SELECT 1
+                             FROM {block_exaportcatshar} s
+                            WHERE s.catid = c.id AND (s.notify <> 0 OR ? = 1)
+                       ) $groups)", $params));
+        }
+        return $notifyingids;
     }
 
 }

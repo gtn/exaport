@@ -710,7 +710,7 @@ namespace {
             ?string $body = null): ?bool {
         global $USER, $DB;
 
-        $recipient = $DB->get_record('user', ['id' => $notifyuserid, 'deleted' => 0, 'suspended' => 0]);
+        $recipient = $DB->get_record('user', ['id' => $notifyuserid, 'confirmed' => 1, 'deleted' => 0, 'suspended' => 0]);
         // The internal Page and Collection readers both require this capability.
         if (!$recipient || $recipient->id == $USER->id ||
                 !has_capability('block/exaport:use', context_system::instance(), $recipient->id)) {
@@ -819,7 +819,13 @@ namespace {
             $body = get_string($categoryname === null ? 'page_notification_direct' : 'page_notification_category',
                 'block_exaport', $details);
             $provider = $categoryname === null ? 'sharing' : 'categoryupdated';
-            $sent = exaport_send_notification($userid, $provider, $subject, $url, $item->name, $body);
+            try {
+                $sent = exaport_send_notification($userid, $provider, $subject, $url, $item->name, $body);
+            } catch (\moodle_exception $exception) {
+                // Continue delivering to the other recipients if a processor throws.
+                error_log('Exabis ePortfolio Page notification delivery failure: ' . $exception->errorcode);
+                $sent = false;
+            }
             if ($sent !== null) {
                 $results[$sent ? 'sent' : 'failed']++;
             }

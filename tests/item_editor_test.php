@@ -108,6 +108,7 @@ final class item_editor_test extends \advanced_testcase {
         $expired = $this->getDataGenerator()->create_user();
         $future = $this->getDataGenerator()->create_user();
         $groupmember = $this->getDataGenerator()->create_user();
+        $unconfirmed = $this->getDataGenerator()->create_user(['confirmed' => 0]);
         $suspended = $this->getDataGenerator()->create_user(['suspended' => 1]);
         $withoutaccess = $this->getDataGenerator()->create_user();
         $context = \context_system::instance();
@@ -121,7 +122,7 @@ final class item_editor_test extends \advanced_testcase {
             $categoryid = (int)$DB->insert_record('block_exaportcate', [
                 'userid' => $categoryowner->id, 'name' => $name, 'internshare' => 1,
             ]);
-            foreach ([$recipient, $suspended, $withoutaccess] as $user) {
+            foreach ([$recipient, $unconfirmed, $suspended, $withoutaccess] as $user) {
                 $DB->insert_record('block_exaportcatshar', [
                     'catid' => $categoryid, 'userid' => $user->id, 'notify' => 1,
                 ]);
@@ -147,7 +148,7 @@ final class item_editor_test extends \advanced_testcase {
             $this->assertSame([], $sink->get_messages());
 
             $now = time();
-            foreach ([$recipient, $direct, $quiet, $expired, $future, $withoutaccess, $USER] as $user) {
+            foreach ([$recipient, $direct, $quiet, $expired, $future, $unconfirmed, $withoutaccess, $USER] as $user) {
                 $DB->insert_record('block_exaportitemshar', [
                     'itemid' => $itemid, 'userid' => $user->id, 'courseid' => SITEID, 'original' => 0,
                     'notify' => $user->id == $quiet->id ? 0 : 1,

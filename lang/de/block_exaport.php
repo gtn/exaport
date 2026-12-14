@@ -678,6 +678,7 @@ $string['browseportfolio'] = 'Inhalt anzeigen';
 // === Message.
 $string['messageprovider:sharing'] = 'Nachricht, wenn ein/e Nutzer/in etwas mit mir teilt';
 $string['messageprovider:viewupdated'] = 'Nachricht, wenn ein/e Nutzer/in eine mit mir geteilte Sammelmappe aktualisiert';
+$string['messageprovider:categoryupdated'] = 'Nachricht bei Änderungen in einer mit mir geteilten Kategorie';
 
 // === Not Used Anymore.
 // 'i_shared' => [

@@ -2577,6 +2577,11 @@ return [
         'Updated collection notifications',
     ],
 
+    'messageprovider:categoryupdated' => [
+        'Nachricht bei Änderungen in einer mit mir geteilten Kategorie',
+        'Updated category notifications',
+    ],
+
     // === Not Used Anymore.
     // 'i_shared' => [
     //     'Ich habe ein Eportfolio mit Ihnen geteilt',

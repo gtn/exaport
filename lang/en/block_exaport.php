@@ -713,6 +713,7 @@ $string['lang_categories'] = '';
 // === Message.
 $string['messageprovider:sharing'] = 'Sharing notifications';
 $string['messageprovider:viewupdated'] = 'Updated collection notifications';
+$string['messageprovider:categoryupdated'] = 'Updated category notifications';
 
 // === Not Used Anymore.
 // 'i_shared' => [

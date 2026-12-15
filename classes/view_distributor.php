@@ -246,9 +246,11 @@ class view_distributor {
         $settings = $DB->get_record('block_exaport_templ_dist', array('courseid' => $courseid));
 
         if ($settings) {
-            $settings->auto_distribute_views = $auto_distribute_views ? 1 : 0;
-            $settings->timemodified = time();
-            return $DB->update_record('block_exaport_templ_dist', $settings);
+            return $DB->update_record('block_exaport_templ_dist', (object)[
+                'id' => $settings->id,
+                'auto_distribute_views' => $auto_distribute_views ? 1 : 0,
+                'timemodified' => time(),
+            ]);
         } else {
             $settings = new \stdClass();
             $settings->courseid = $courseid;

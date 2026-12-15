@@ -69,8 +69,27 @@ final class category_template_editor {
     public static function render(array $templates, array $tree, moodle_url $url, string $title, bool $allowsharing): string {
         global $OUTPUT;
 
+        $html = self::render_starter_picker($templates, $url);
+        // Section 2: Current Template.
+        $html .= $OUTPUT->heading($title, 3, 'mt-4 mb-3');
+        $current = self::render_current_template($tree, $url, $allowsharing);
+        return $html . ($allowsharing ? html_writer::div($current, '', ['data-template-contents' => '']) : $current);
+    }
+
+    /**
+     * Render the starter template picker for Categories or Collections.
+     *
+     * @param array $templates Configured starter templates.
+     * @param moodle_url $url Form action URL.
+     * @param bool $isview Whether this is the Collection picker.
+     * @return string HTML for the picker and its status.
+     */
+    public static function render_starter_picker(array $templates, moodle_url $url, bool $isview = false): string {
+        global $OUTPUT;
+
         // Section 1: Load Starter Template.
-        $html = $OUTPUT->heading(get_string('starter_template_select', 'block_exaport'), 3, 'mb-3');
+        $title = get_string($isview ? 'starter_view_template_select' : 'starter_template_select', 'block_exaport');
+        $html = $OUTPUT->heading($title, 3, 'mb-3');
         $options = [];
         foreach ($templates as $template) {
             $options[] = html_writer::tag('option', s($template['name']), ['value' => $template['name']]);
@@ -79,21 +98,32 @@ final class category_template_editor {
             $select = html_writer::tag('select', implode('', $options), [
                 'name' => 'template_name',
                 'class' => 'form-select w-auto mw-100',
-                'aria-label' => get_string('starter_template_select', 'block_exaport'),
+                'aria-label' => $title,
             ]);
             $button = html_writer::tag('button', get_string('starter_template_load', 'block_exaport'), [
                 'type' => 'submit', 'class' => 'btn btn-secondary',
             ]);
             $content = html_writer::div($select . $button, 'd-flex flex-wrap align-items-center gap-2 mb-4');
-            $html .= self::post_form($url, 'load_template', $content, [], 'starter_template_load_confirm');
+            $html .= self::post_form($url, $isview ? 'load_view_template' : 'load_template', $content, [],
+                'starter_template_load_confirm', ['data-template-load' => '']);
+            $html .= html_writer::div('', '', ['data-template-status' => '', 'role' => 'status']);
         } else {
             $html .= html_writer::tag('p', get_string('no_starter_templates', 'block_exaport'));
         }
+        return $html;
+    }
 
-        // Section 2: Current Template.
-        $html .= $OUTPUT->heading($title, 3, 'mt-4 mb-3');
+    /**
+     * Render the editable Category tree or the form for adding the first Category.
+     *
+     * @param array $tree Current template tree.
+     * @param moodle_url $url Form action URL.
+     * @param bool $allowsharing Show the course teacher sharing toggle.
+     * @return string HTML for the current template.
+     */
+    public static function render_current_template(array $tree, moodle_url $url, bool $allowsharing): string {
         if (!$tree) {
-            $html .= html_writer::tag('p', get_string('template_empty', 'block_exaport'));
+            $html = html_writer::tag('p', get_string('template_empty', 'block_exaport'));
             $input = html_writer::empty_tag('input', [
                 'type' => 'text', 'name' => 'name', 'class' => 'form-control exaport-template-name', 'required' => 'required',
                 'placeholder' => get_string('category_name_required', 'block_exaport'),
@@ -103,14 +133,14 @@ final class category_template_editor {
                 'type' => 'submit', 'class' => 'btn btn-primary',
             ]);
             $content = html_writer::div($input . $button, 'd-flex flex-wrap align-items-center gap-2 mb-4');
-            return $html . self::post_form($url, 'add_category', $content, ['pid' => 0]);
+            return $html . self::post_form($url, 'add_category', $content, ['pid' => 0], '', ['data-template-save' => '']);
         }
 
         // Display tree.
         $content = self::render_tree($tree, $url, $allowsharing);
         // Add new root category button (similar to views).
         $content .= html_writer::div(self::action_button('add_category', 'primary', 'add-category'), 'mt-3');
-        return $html . html_writer::div($content, 'exaport-template-tree border rounded bg-light p-3 mb-4');
+        return html_writer::div($content, 'exaport-template-tree border rounded bg-light p-3 mb-4');
     }
 
     /**
@@ -176,7 +206,8 @@ final class category_template_editor {
         $remove = html_writer::tag('button', get_string('remove_from_template', 'block_exaport'), [
             'type' => 'submit', 'class' => 'btn btn-sm btn-outline-danger',
         ]);
-        $html .= self::post_form($url, 'remove_category', $remove, ['id' => $id], 'remove_from_template_confirm');
+        $html .= self::post_form($url, 'remove_category', $remove, ['id' => $id], 'remove_from_template_confirm',
+            ['data-template-save' => '']);
 
         // Share to teachers toggle button.
         if ($allowsharing) {
@@ -204,24 +235,27 @@ final class category_template_editor {
     ): string {
         $sharekey = $isview ? 'share_view_to_teachers' : 'share_to_teachers';
         $share = html_writer::tag('button', get_string($sharekey, 'block_exaport'), [
-            'type' => 'button',
+            'type' => 'submit',
+            'name' => 'action',
+            'value' => $isview ? 'toggle_view_share' : 'toggle_share_to_teachers',
             'class' => 'btn btn-sm ' . ($isshared ? 'btn-warning' : 'btn-outline-warning'),
-            'data-action' => $isview ? 'toggle-view-share' : 'toggle-share',
-            'data-id' => $id,
-            'data-shared' => $isshared ? '1' : '0',
             'aria-pressed' => $isshared ? 'true' : 'false',
             'title' => get_string($sharekey . '_help', 'block_exaport'),
         ]);
+        $fields = ['id' => $id, 'share_to_teachers' => (int)!$isshared];
         if (get_config('block_exaport', 'alwaysnotifywhenshare')) {
-            return $share;
+            return self::post_form($url, null, $share, $fields, '', ['data-template-sharing' => '']);
         }
 
         $notify = $isshared && $notifyteachers;
+        $notifyhelp = $isview ? 'view_template_notify_teachers_help' : 'template_notify_teachers_help';
         $attributes = [
             'type' => 'submit',
+            'name' => 'action',
+            'value' => $isview ? 'toggle_view_notify_teachers' : 'toggle_notify_teachers',
             'class' => 'btn btn-sm ' . ($notify ? 'btn-warning' : 'btn-outline-warning'),
             'aria-pressed' => $notify ? 'true' : 'false',
-            'title' => get_string($isview ? 'view_template_notify_teachers_help' : 'template_notify_teachers_help', 'block_exaport'),
+            'title' => get_string($notifyhelp, 'block_exaport'),
         ];
         if (!$isshared) {
             $attributes['disabled'] = 'disabled';
@@ -230,9 +264,8 @@ final class category_template_editor {
         $group = html_writer::div($share . $toggle, 'btn-group', [
             'role' => 'group', 'aria-label' => get_string('share', 'block_exaport'),
         ]);
-        return self::post_form($url, $isview ? 'toggle_view_notify_teachers' : 'toggle_notify_teachers', $group, [
-            'id' => $id, 'notify_teachers' => (int)!$notify,
-        ]);
+        $fields['notify_teachers'] = (int)!$notify;
+        return self::post_form($url, null, $group, $fields, '', ['data-template-sharing' => '']);
     }
 
     /**
@@ -254,26 +287,31 @@ final class category_template_editor {
      * Render a POST form for a direct template action.
      *
      * @param moodle_url $url Form action URL.
-     * @param string $action Template action.
+     * @param string|null $action Template action, if shared by all submit buttons.
      * @param string $content Form controls.
      * @param array $fields Additional hidden fields.
      * @param string $confirmation Language string key for an optional confirmation.
+     * @param array $attributes Additional form attributes.
      * @return string HTML for the form.
      */
-    private static function post_form(
+    public static function post_form(
         moodle_url $url,
-        string $action,
+        ?string $action,
         string $content,
         array $fields = [],
-        string $confirmation = ''
+        string $confirmation = '',
+        array $attributes = []
     ): string {
-        $attributes = ['method' => 'post', 'action' => $url->out(false)];
+        $attributes = ['method' => 'post', 'action' => $url->out(false)] + $attributes;
         if ($confirmation !== '') {
             $attributes['data-exaport-confirm'] = get_string($confirmation, 'block_exaport');
         }
 
+        if ($action !== null) {
+            $fields['action'] = $action;
+        }
         $hidden = '';
-        foreach (['sesskey' => sesskey(), 'action' => $action] + $fields as $name => $value) {
+        foreach (['sesskey' => sesskey()] + $fields as $name => $value) {
             $hidden .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $name, 'value' => $value]);
         }
         return html_writer::tag('form', $hidden . $content, $attributes);

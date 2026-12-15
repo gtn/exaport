@@ -25,7 +25,8 @@ use block_exaport\view_distributor;
 use function block_exaport\common\print_error;
 
 $courseid = required_param('courseid', PARAM_INT);
-$action = optional_param('action', '', PARAM_TEXT);
+$action = data_submitted() ? optional_param('action', '', PARAM_ALPHAEXT) : '';
+$templateajax = optional_param('templateajax', false, PARAM_BOOL);
 
 block_exaport_require_login($courseid);
 
@@ -39,92 +40,118 @@ if (empty($CFG->block_exaport_enable_category_distribution)) {
 $url = new moodle_url('/blocks/exaport/category_distribution.php', array('courseid' => $courseid));
 $PAGE->set_url($url);
 
-// Handle actions.
-$message = '';
-$messagetype = 'success';
-
-if ($action === 'load_template' && confirm_sesskey()) {
-    $template_name = required_param('template_name', PARAM_TEXT);
-    if (category_template::load_starter_template($courseid, $template_name)) {
-        $message = get_string('starter_template_loaded', 'block_exaport');
-    } else {
-        $message = get_string('distribution_error', 'block_exaport', 'Template not found');
-        $messagetype = 'error';
-    }
-    redirect($url, $message, null, $messagetype);
+// Every change uses the same course and session checks, including normal form submissions.
+if ($action !== '') {
+    require_sesskey();
 }
 
-if ($action === 'distribute_now' && confirm_sesskey()) {
-    $stats = category_distributor::distribute_to_course($courseid);
+$respond = static function(string $message, string $type = 'success', string $template = '', array $data = [])
+        use ($url, $courseid, $templateajax): never {
+    if (!$templateajax) {
+        $lines = $message === '' ? [] : [$message];
+        $lines = array_merge($lines, $data['details'] ?? []);
+        redirect($url, implode('<br>', array_map('s', $lines)), null, $type);
+    }
+    if ($type === 'error') {
+        block_exaport_template_response(['error' => $message]);
+    }
+    if ($template === 'category') {
+        $tree = category_template::get_course_template($courseid);
+        $data['html'] = category_template_editor::render_current_template($tree, $url, true);
+        $data['candistribute'] = !empty($tree);
+    } else if ($template === 'view') {
+        $views = view_template::get_course_template($courseid);
+        $data['html'] = block_exaport_render_view_template_list($views, $url);
+        $data['candistribute'] = !empty($views);
+    }
+    block_exaport_template_response(['message' => $message, 'type' => $type] + $data);
+};
+
+if (in_array($action, ['load_template', 'load_view_template'], true)) {
+    $isview = $action === 'load_view_template';
+    $templateclass = $isview ? view_template::class : category_template::class;
+    if (!$templateclass::load_starter_template($courseid, required_param('template_name', PARAM_TEXT))) {
+        $respond(get_string('distribution_error', 'block_exaport', 'Template not found'), 'error');
+    }
+    $respond(get_string('starter_template_loaded', 'block_exaport'), template: $isview ? 'view' : 'category');
+}
+
+if (in_array($action, ['distribute_now', 'distribute_views_now'], true)) {
+    $isview = $action === 'distribute_views_now';
+    $distributor = $isview ? view_distributor::class : category_distributor::class;
+    $stats = $distributor::distribute_to_course($courseid);
     if (isset($stats['error'])) {
-        $message = get_string('no_template_to_distribute', 'block_exaport');
-        $messagetype = 'error';
-    } else {
-        $summary = get_string('distribution_complete', 'block_exaport') . '<br>';
-        $summary .= get_string('students_processed', 'block_exaport', $stats['students']) . '<br>';
-        $summary .= get_string('categories_created', 'block_exaport', $stats['created']) . '<br>';
-        $summary .= get_string('categories_skipped', 'block_exaport', $stats['skipped']);
-        $message = $summary;
+        $respond(get_string('no_template_to_distribute', 'block_exaport'), 'error');
     }
-    redirect($url, $message, null, $messagetype);
+    if ($stats['students'] === 0 && !empty($stats['errors'])) {
+        // The Collection distributor uses a localized message for an empty template or an empty course.
+        $respond($stats['errors'][0], 'error');
+    }
+    // Per-user exception details can contain internal data. Report the totals and a general warning.
+    $partial = !empty($stats['errors']);
+    $respond(get_string($partial ? 'distribution_partial' : 'distribution_complete', 'block_exaport'),
+        $partial ? 'warning' : 'success', data: ['details' => [
+            get_string('students_processed', 'block_exaport', $stats['students']),
+            get_string($isview ? 'views_created' : 'categories_created', 'block_exaport', $stats['created']),
+            get_string($isview ? 'views_skipped' : 'categories_skipped', 'block_exaport', $stats['skipped']),
+        ]]);
 }
 
-if ($action === 'toggle_auto_distribute' && confirm_sesskey()) {
-    $auto_distribute = optional_param('auto_distribute', 0,  PARAM_INT); // when the checkbox is unchecked, it is not sent as a param ==> default to 0
-    category_distributor::update_settings($courseid, $auto_distribute);
-    $message = get_string('changessaved');
-    redirect($url, $message, null, 'success');
+if ($action === 'toggle_auto_distribute') {
+    $enabled = (bool)optional_param('auto_distribute', false, PARAM_BOOL);
+    category_distributor::update_settings($courseid, $enabled);
+    $respond(get_string('changessaved'), data: ['checked' => $enabled]);
+}
+
+if ($action === 'toggle_auto_distribute_views') {
+    $enabled = (bool)optional_param('auto_distribute_views', false, PARAM_BOOL);
+    view_distributor::update_settings($courseid, $enabled);
+    $respond(get_string('changessaved'), data: ['checked' => $enabled]);
 }
 
 if ($action === 'toggle_copy_root_naming') {
-    require_sesskey();
     if (!get_config('block_exaport', 'enable_copy_root_naming')) {
-        throw new moodle_exception('copy_root_naming_disabled', 'block_exaport');
+        $respond(get_string('copy_root_naming_disabled', 'block_exaport'), 'error');
     }
-    category_distributor::update_copy_naming($courseid, optional_param('rename_root_on_copy', false, PARAM_BOOL));
-    redirect($url, get_string('changessaved'), null, 'success');
+    $enabled = (bool)optional_param('rename_root_on_copy', false, PARAM_BOOL);
+    category_distributor::update_copy_naming($courseid, $enabled);
+    $respond(get_string('changessaved'), data: ['checked' => $enabled]);
 }
 
-if ($action === 'add_category' && confirm_sesskey()) {
-    $name = required_param('name', PARAM_TEXT);
+if ($action === 'add_category') {
+    $name = trim(required_param('name', PARAM_TEXT));
     $pid = optional_param('pid', 0, PARAM_INT);
-    $share_to_teachers = optional_param('share_to_teachers', 0, PARAM_INT);
+    $share_to_teachers = (int)optional_param('share_to_teachers', false, PARAM_BOOL);
 
     // Verify parent belongs to this course (if not root).
     if ($pid !== 0) {
         category_template::verify_category($pid, $courseid);
     }
-
-    $name = trim($name);
-    if (!empty($name) && strlen($name) <= 255) {
-        category_template::add_category($courseid, $name, $pid, $share_to_teachers);
-        $message = get_string('category_added', 'block_exaport');
-    } else {
-        $message = get_string('category_name_required', 'block_exaport');
-        $messagetype = 'error';
+    if (empty($name) || strlen($name) > 255) {
+        $respond(get_string('category_name_required', 'block_exaport'), 'error');
     }
-    redirect($url, $message, null, $messagetype);
+    if (!category_template::add_category($courseid, $name, $pid, $share_to_teachers)) {
+        $respond(get_string('errorsavingrequest', 'error'), 'error');
+    }
+    $respond(get_string('category_added', 'block_exaport'), template: 'category');
 }
 
-if ($action === 'rename_category' && confirm_sesskey()) {
+if ($action === 'rename_category') {
     $id = required_param('id', PARAM_INT);
-    $name = required_param('name', PARAM_TEXT);
+    $name = trim(required_param('name', PARAM_TEXT));
 
     // Verify category belongs to this course.
     category_template::verify_category($id, $courseid);
-
-    $name = trim($name);
-    if (!empty($name) && strlen($name) <= 255) {
-        category_template::rename_category($id, $name);
-        $message = get_string('category_renamed', 'block_exaport');
-    } else {
-        $message = get_string('category_name_required', 'block_exaport');
-        $messagetype = 'error';
+    if (empty($name) || strlen($name) > 255) {
+        $respond(get_string('category_name_required', 'block_exaport'), 'error');
     }
-    redirect($url, $message, null, $messagetype);
+    if (!category_template::rename_category($id, $name)) {
+        $respond(get_string('errorsavingrequest', 'error'), 'error');
+    }
+    $respond(get_string('category_renamed', 'block_exaport'), template: 'category');
 }
 
-if ($action === 'move_category' && confirm_sesskey()) {
+if ($action === 'move_category') {
     $id = required_param('id', PARAM_INT);
     $newpid = required_param('newpid', PARAM_INT);
 
@@ -136,149 +163,68 @@ if ($action === 'move_category' && confirm_sesskey()) {
         category_template::verify_category($newpid, $courseid);
     }
 
-    category_template::move_category($id, $newpid);
-    $message = get_string('category_moved', 'block_exaport');
-    redirect($url, $message, null, 'success');
+    if (!category_template::move_category($id, $newpid)) {
+        $respond(get_string('site_category_template_invalid_move', 'block_exaport'), 'error');
+    }
+    $respond(get_string('category_moved', 'block_exaport'), template: 'category');
 }
 
-if ($action === 'remove_category' && confirm_sesskey()) {
+if ($action === 'remove_category') {
     $id = required_param('id', PARAM_INT);
 
     // Verify category belongs to this course.
     category_template::verify_category($id, $courseid);
 
     category_template::remove_category($id);
-    $message = get_string('category_removed', 'block_exaport');
-    redirect($url, $message, null, 'success');
+    $respond(get_string('category_removed', 'block_exaport'), template: 'category');
 }
 
-if ($action === 'toggle_share_to_teachers' && confirm_sesskey()) {
-    $id = required_param('id', PARAM_INT);
-    $share_to_teachers = required_param('share_to_teachers', PARAM_INT);
+if (in_array($action, ['toggle_share_to_teachers', 'toggle_notify_teachers', 'toggle_view_share',
+        'toggle_view_notify_teachers'], true)) {
+    $isview = $action === 'toggle_view_share' || $action === 'toggle_view_notify_teachers';
+    $table = $isview ? 'block_exaport_view_templ' : 'block_exaport_course_templ';
+    $setting = $action === 'toggle_share_to_teachers' || $action === 'toggle_view_share' ? 'share_to_teachers' : 'notify_teachers';
 
-    // Verify category belongs to this course.
-    $category = category_template::verify_category($id, $courseid);
-
-    // Update share_to_teachers flag.
-    $DB->update_record('block_exaport_course_templ', (object)array(
-        'id' => $id,
-        'share_to_teachers' => $share_to_teachers,
-        'timemodified' => time(),
-    ));
-
-    $message = get_string('changessaved');
-    redirect($url, $message, null, 'success');
-}
-
-if ($action === 'toggle_notify_teachers' && data_submitted()) {
-    require_sesskey();
-    $id = required_param('id', PARAM_INT);
-    $category = category_template::verify_category($id, $courseid);
-    if ($category->share_to_teachers && !get_config('block_exaport', 'alwaysnotifywhenshare')) {
-        $DB->update_record('block_exaport_course_templ', (object)[
-            'id' => $id,
-            'notify_teachers' => (int)required_param('notify_teachers', PARAM_BOOL),
+    // Verify the template belongs to this course, then update only the chosen flag.
+    $template = $DB->get_record($table, ['id' => required_param('id', PARAM_INT), 'courseid' => $courseid],
+        'id, share_to_teachers, notify_teachers', MUST_EXIST);
+    $canchange = $setting === 'share_to_teachers' ||
+        ($template->share_to_teachers && !get_config('block_exaport', 'alwaysnotifywhenshare'));
+    if ($canchange) {
+        $template->{$setting} = (int)required_param($setting, PARAM_BOOL);
+        $DB->update_record($table, (object)[
+            'id' => $template->id,
+            $setting => $template->{$setting},
             'timemodified' => time(),
         ]);
     }
-    redirect($url, get_string('changessaved'), null, 'success');
+    $data = $templateajax ? ['html' => category_template_editor::render_teacher_sharing(
+        $url, (int)$template->id, !empty($template->share_to_teachers), !empty($template->notify_teachers), $isview
+    )] : [];
+    $respond($canchange ? get_string('changessaved') : '', data: $data);
 }
 
 // View template actions.
-if ($action === 'load_view_template' && confirm_sesskey()) {
-    $template_name = required_param('template_name', PARAM_TEXT);
-    if (view_template::load_starter_template($courseid, $template_name)) {
-        $message = get_string('starter_template_loaded', 'block_exaport');
-    } else {
-        $message = get_string('distribution_error', 'block_exaport', 'Template not found');
-        $messagetype = 'error';
-    }
-    redirect($url, $message, null, $messagetype);
-}
-
-if ($action === 'add_view' && confirm_sesskey()) {
-    $name = required_param('name', PARAM_TEXT);
+if ($action === 'add_view') {
+    $name = trim(required_param('name', PARAM_TEXT));
     $description = optional_param('description', '', PARAM_TEXT);
-    $share_to_teachers = optional_param('share_to_teachers', 0, PARAM_INT);
+    $share_to_teachers = (int)optional_param('share_to_teachers', false, PARAM_BOOL);
 
-    $name = trim($name);
-    if (!empty($name) && strlen($name) <= 255) {
-        view_template::add_view($courseid, $name, $description, $share_to_teachers);
-        $message = get_string('view_added', 'block_exaport');
-    } else {
-        $message = get_string('view_name_required', 'block_exaport');
-        $messagetype = 'error';
+    if (empty($name) || strlen($name) > 255) {
+        $respond(get_string('view_name_required', 'block_exaport'), 'error');
     }
-    redirect($url, $message, null, $messagetype);
+    view_template::add_view($courseid, $name, $description, $share_to_teachers);
+    $respond(get_string('view_added', 'block_exaport'), template: 'view');
 }
 
-if ($action === 'rename_view' && confirm_sesskey()) {
+if ($action === 'remove_view') {
     $id = required_param('id', PARAM_INT);
-    $name = required_param('name', PARAM_TEXT);
-
-    // Verify view belongs to this course.
-    view_template::verify_view($id, $courseid);
-
-    $name = trim($name);
-    if (!empty($name) && strlen($name) <= 255) {
-        view_template::rename_view($id, $name);
-        $message = get_string('view_renamed', 'block_exaport');
-    } else {
-        $message = get_string('view_name_required', 'block_exaport');
-        $messagetype = 'error';
+    // Verify view belongs to this course before deleting its template and blocks.
+    if (!view_template::verify_view($id, $courseid)) {
+        $respond(get_string('viewnotfound', 'block_exaport'), 'error');
     }
-    redirect($url, $message, null, $messagetype);
-}
-
-if ($action === 'remove_view' && confirm_sesskey()) {
-    $id = required_param('id', PARAM_INT);
-
-    // Verify view belongs to this course.
-    view_template::verify_view($id, $courseid);
-
     view_template::remove_view($id);
-    $message = get_string('view_removed', 'block_exaport');
-    redirect($url, $message, null, 'success');
-}
-
-if (in_array($action, ['toggle_view_share', 'toggle_view_notify_teachers'], true) && data_submitted()) {
-    require_sesskey();
-    // Verify view belongs to this course.
-    $view = $DB->get_record('block_exaport_view_templ', ['id' => required_param('id', PARAM_INT), 'courseid' => $courseid],
-        'id, share_to_teachers', MUST_EXIST);
-    $changes = (object)['id' => $view->id, 'timemodified' => time()];
-    if ($action === 'toggle_view_share') {
-        $changes->share_to_teachers = (int)required_param('share_to_teachers', PARAM_BOOL);
-    } else if ($view->share_to_teachers && !get_config('block_exaport', 'alwaysnotifywhenshare')) {
-        $changes->notify_teachers = (int)required_param('notify_teachers', PARAM_BOOL);
-    } else {
-        redirect($url);
-    }
-    $DB->update_record('block_exaport_view_templ', $changes);
-    redirect($url, get_string('changessaved'), null, 'success');
-}
-
-if ($action === 'distribute_views_now' && confirm_sesskey()) {
-    $stats = view_distributor::distribute_to_course($courseid);
-    if (isset($stats['error'])) {
-        $message = get_string('no_views_to_distribute', 'block_exaport');
-        $messagetype = 'error';
-    } else {
-        $summary = get_string('distribution_complete', 'block_exaport') . '<br>';
-        $summary .= get_string('students_processed', 'block_exaport', $stats['students']) . '<br>';
-        $summary .= get_string('views_created', 'block_exaport', $stats['created']) . '<br>';
-        $summary .= get_string('views_skipped', 'block_exaport', $stats['skipped']);
-        $message = $summary;
-    }
-    redirect($url, $message, null, $messagetype);
-}
-
-if ($action === 'toggle_auto_distribute_views' && confirm_sesskey()) {
-    $auto_distribute_views = optional_param('auto_distribute_views', 0, PARAM_INT);
-    $settings = view_distributor::get_settings($courseid);
-    view_distributor::update_settings($courseid, $auto_distribute_views);
-    $message = get_string('changessaved');
-    redirect($url, $message, null, 'success');
+    $respond(get_string('view_removed', 'block_exaport'), template: 'view');
 }
 
 // Get current data.
@@ -289,11 +235,9 @@ $settings = category_distributor::get_settings($courseid);
 // Get view templates.
 $view_templates = view_template::get_starter_templates();
 $course_view_template = view_template::get_course_template($courseid);
-$view_settings = view_distributor::get_settings($courseid);
 
 category_template_editor::initialise($url, [
     'addView' => get_string('add_view', 'block_exaport'),
-    'renameView' => get_string('rename_view', 'block_exaport'),
     'viewNameRequired' => get_string('view_name_required', 'block_exaport'),
     'confirmDistributeCategoriesTitle' => get_string('confirm_distribute_categories_title', 'block_exaport'),
     'confirmDistributeCategoriesBody' => get_string('confirm_distribute_categories_body', 'block_exaport'),
@@ -307,174 +251,177 @@ echo html_writer::start_div('exaport-distribution');
 
 echo html_writer::tag('p', get_string('category_distribution_description', 'block_exaport'));
 
+echo html_writer::start_tag('section', [
+    'id' => 'category-distribution', 'aria-labelledby' => 'category-distribution-title', 'data-template-section' => '',
+]);
+echo $OUTPUT->heading(get_string('category_distribution_heading', 'block_exaport'), 2, 'mb-3', 'category-distribution-title');
 echo category_template_editor::render($templates, $course_template, $url,
     get_string('current_template', 'block_exaport'), true);
 
 // This option is copied with the course. Saving it never renames the current template.
 if (get_config('block_exaport', 'enable_copy_root_naming')) {
-    echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'my-4']);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'toggle_copy_root_naming']);
-    $copyattributes = ['id' => 'rename-root-on-copy', 'class' => 'form-check-input', 'onchange' => 'this.form.submit();'];
-    echo html_writer::div(html_writer::checkbox('rename_root_on_copy', 1, !empty($settings->rename_root_on_copy),
-        get_string('rename_root_on_copy', 'block_exaport'), $copyattributes, ['class' => 'form-check-label']) . ' ' .
-        $OUTPUT->help_icon('rename_root_on_copy', 'block_exaport'), 'form-check mb-0');
-    echo html_writer::end_tag('form');
+    echo html_writer::div(block_exaport_distribution_setting_form($url, 'toggle_copy_root_naming', 'rename_root_on_copy',
+        'rename-root-on-copy', !empty($settings->rename_root_on_copy), 'rename_root_on_copy',
+        $OUTPUT->help_icon('rename_root_on_copy', 'block_exaport')), 'my-4');
 }
 
 // Section 3: Distribution Controls.
 echo $OUTPUT->heading(get_string('distribute_categories', 'block_exaport'), 3, 'mt-4 mb-3');
 
 echo '<div class="mb-3">';
-echo '<button type="button" class="btn btn-primary" data-action="distribute-categories"' .
+echo '<button type="button" class="btn btn-primary" data-action="distribute-categories" data-template-distribute' .
     (empty($course_template) ? ' disabled' : '') . '>' .
     get_string('distribute_categories_now', 'block_exaport') . '</button>';
 echo '</div>';
-
-echo '<form method="post" action="' . $url->out() . '">';
-echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-echo '<input type="hidden" name="action" value="toggle_auto_distribute">';
-echo '<div class="form-check">';
-$checked = $settings->auto_distribute ? 'checked' : '';
-echo '<input type="checkbox" name="auto_distribute" value="1" class="form-check-input" id="auto-dist" ' .
-    $checked . ' onchange="this.form.submit();">';
-echo '<label class="form-check-label" for="auto-dist">' .
-    get_string('auto_distribute_on_enrolment', 'block_exaport') . '</label>';
-echo '</div>';
-echo '</form>';
+echo html_writer::div('', '', ['data-distribution-status' => '', 'role' => 'status']);
+echo block_exaport_distribution_setting_form($url, 'toggle_auto_distribute', 'auto_distribute', 'auto-dist',
+    !empty($settings->auto_distribute), 'auto_distribute_on_enrolment');
+echo html_writer::end_tag('section');
 
 // Separator.
 echo '<hr class="my-4">';
 
 // VIEW DISTRIBUTION SECTION.
-echo $OUTPUT->heading(get_string('view_distribution', 'block_exaport'), 2, 'mb-3');
+echo html_writer::start_tag('section', [
+    'id' => 'collection-distribution', 'aria-labelledby' => 'collection-distribution-title', 'data-template-section' => '',
+]);
+echo $OUTPUT->heading(get_string('view_distribution', 'block_exaport'), 2, 'mb-3', 'collection-distribution-title');
 echo html_writer::tag('p', get_string('view_distribution_description', 'block_exaport'));
 
 // Section 4: Load Starter View Template.
-echo $OUTPUT->heading(get_string('starter_view_template_select', 'block_exaport'), 3, 'mt-4 mb-3');
-
-if (!empty($view_templates)) {
-    echo '<form method="post" action="' . $url->out() . '" id="load-view-template-form">';
-    echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-    echo '<input type="hidden" name="action" value="load_view_template">';
-    echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-4">';
-    echo '<select name="template_name" class="form-select w-auto mw-100">';
-    foreach ($view_templates as $template) {
-        echo '<option value="' . s($template['name']) . '">' . s($template['name']) . '</option>';
-    }
-    echo '</select> ';
-    echo '<button type="submit" class="btn btn-secondary" onclick="return confirm(' .
-        json_encode(get_string('starter_template_load_confirm', 'block_exaport')) . ');">' .
-        get_string('starter_template_load', 'block_exaport') . '</button>';
-    echo '</div>';
-    echo '</form>';
-} else {
-    echo '<p>' . get_string('invalid_template_json', 'block_exaport') . '</p>';
-}
+echo category_template_editor::render_starter_picker($view_templates, $url, true);
 
 // Section 5: Current View Template.
 echo $OUTPUT->heading(get_string('current_view_template', 'block_exaport'), 3, 'mt-4 mb-3');
-
-if (empty($course_view_template)) {
-    echo '<p>' . get_string('view_template_empty', 'block_exaport') . '</p>';
-    echo '<form method="post" action="' . $url->out() . '">';
-    echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-    echo '<input type="hidden" name="action" value="add_view">';
-    echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-4">';
-    echo '<input type="text" name="name" class="form-control exaport-template-name" placeholder="' .
-        get_string('view_name_required', 'block_exaport') . '" required> ';
-    echo '<button type="submit" class="btn btn-primary">' .
-        get_string('add_view', 'block_exaport') . '</button>';
-    echo '</div>';
-    echo '</form>';
-} else {
-    // Display view list.
-    echo '<div class="exaport-view-template-list border rounded bg-light p-3 mb-4">';
-    block_exaport_render_view_template_list($course_view_template, $url);
-    echo '</div>';
-}
+echo html_writer::div(block_exaport_render_view_template_list($course_view_template, $url), '', ['data-template-contents' => '']);
 
 // Section 6: View Distribution Controls.
 echo $OUTPUT->heading(get_string('distribute_views', 'block_exaport'), 3, 'mt-4 mb-3');
 
 echo '<div class="mb-3">';
-echo '<button type="button" class="btn btn-primary" data-action="distribute-views"' .
+echo '<button type="button" class="btn btn-primary" data-action="distribute-views" data-template-distribute' .
     (empty($course_view_template) ? ' disabled' : '') . '>' .
     get_string('distribute_views_now', 'block_exaport') . '</button>';
 echo '</div>';
-
-echo '<form method="post" action="' . $url->out() . '">';
-echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
-echo '<input type="hidden" name="action" value="toggle_auto_distribute_views">';
-echo '<div class="form-check">';
-$checked_views = $view_settings->auto_distribute_views ? 'checked' : '';
-echo '<input type="checkbox" name="auto_distribute_views" value="1" class="form-check-input" id="auto-dist-views" ' .
-    $checked_views . ' onchange="this.form.submit();">';
-echo '<label class="form-check-label" for="auto-dist-views">' .
-    get_string('auto_distribute_views_on_enrolment', 'block_exaport') . '</label>';
-echo '</div>';
-echo '</form>';
+echo html_writer::div('', '', ['data-distribution-status' => '', 'role' => 'status']);
+echo block_exaport_distribution_setting_form($url, 'toggle_auto_distribute_views', 'auto_distribute_views', 'auto-dist-views',
+    !empty($settings->auto_distribute_views), 'auto_distribute_views_on_enrolment');
+echo html_writer::end_tag('section');
 
 echo html_writer::end_div();
 echo block_exaport_wrapperdivend();
 echo $OUTPUT->footer();
 
 /**
- * Render view template list
+ * Render a course setting that saves when its checkbox changes.
+ *
+ * @param moodle_url $url Form action URL.
+ * @param string $action Template action.
+ * @param string $name Setting field name.
+ * @param string $id Checkbox ID.
+ * @param bool $checked Saved checkbox state.
+ * @param string $label Label string key.
+ * @param string $help Optional Moodle help icon HTML.
+ * @return string HTML for the setting form.
+ */
+function block_exaport_distribution_setting_form(
+    moodle_url $url,
+    string $action,
+    string $name,
+    string $id,
+    bool $checked,
+    string $label,
+    string $help = ''
+): string {
+    $checkbox = html_writer::checkbox($name, 1, $checked, get_string($label, 'block_exaport'),
+        ['id' => $id, 'class' => 'form-check-input', 'data-template-setting' => ''], ['class' => 'form-check-label']);
+    $save = html_writer::tag('button', get_string('savechanges'), [
+        'type' => 'submit', 'class' => 'btn btn-secondary btn-sm mt-2', 'data-template-setting-submit' => '',
+    ]);
+    $content = html_writer::div($checkbox . ' ' . $help, 'form-check') . $save;
+    return category_template_editor::post_form($url, $action, $content, [], '', ['data-template-save' => '']);
+}
+
+/**
+ * Render the editable Collection list or the form for adding the first Collection.
  *
  * @param array $views View list
  * @param moodle_url $url Base URL
+ * @return string HTML for the current template.
  */
-function block_exaport_render_view_template_list($views, $url) {
-    echo '<ul class="list-group">';
+function block_exaport_render_view_template_list(array $views, moodle_url $url): string {
+    if (!$views) {
+        $input = html_writer::empty_tag('input', [
+            'type' => 'text', 'name' => 'name', 'class' => 'form-control exaport-template-name', 'required' => 'required',
+            'placeholder' => get_string('view_name_required', 'block_exaport'),
+            'aria-label' => get_string('name'),
+        ]);
+        $button = html_writer::tag('button', get_string('add_view', 'block_exaport'), [
+            'type' => 'submit', 'class' => 'btn btn-primary',
+        ]);
+        $content = html_writer::div($input . $button, 'd-flex flex-wrap align-items-center gap-2 mb-4');
+        return html_writer::tag('p', get_string('view_template_empty', 'block_exaport'))
+            . category_template_editor::post_form($url, 'add_view', $content, [], '', ['data-template-save' => '']);
+    }
+
+    // Display view list.
+    $html = '<ul class="list-group">';
     foreach ($views as $view) {
-        echo '<li class="list-group-item">';
-        echo '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">';
-        echo '<div class="text-break"><strong>' . s($view->name) . '</strong>';
+        $html .= '<li class="list-group-item">';
+        $html .= '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">';
+        $html .= '<div class="text-break"><strong>' . s($view->name) . '</strong>';
         if (!empty($view->description)) {
-            echo '<br><small class="text-muted">' . s($view->description) . '</small>';
+            $html .= '<br><small class="text-muted">' . s($view->description) . '</small>';
         }
-        echo '</div>';
+        $html .= '</div>';
 
         // Actions.
-        echo '<div class="d-flex flex-wrap gap-1" role="group">';
+        $html .= '<div class="d-flex flex-wrap gap-1" role="group">';
 
-        // Edit template layout and content.
+        // Edit the template title, description, layout and content.
         $editurl = new moodle_url(
             '/blocks/exaport/view_template_edit.php',
             array('courseid' => $url->get_param('courseid'), 'id' => $view->id)
         );
-        echo html_writer::link(
+        $html .= html_writer::link(
             $editurl,
             get_string('edit_view_template', 'block_exaport'),
             array('class' => 'btn btn-sm btn-outline-primary')
         );
 
-        // Rename.
-        echo '<button type="button" class="btn btn-sm btn-outline-secondary" ' .
-            'data-action="rename-view" data-id="' . $view->id . '" data-name="' . s($view->name) . '">' .
-            get_string('rename_view', 'block_exaport') . '</button>';
-
         // Remove.
-        $removeurl = new moodle_url($url, array('action' => 'remove_view', 'id' => $view->id, 'sesskey' => sesskey()));
-        echo '<a href="' . $removeurl->out() . '" class="btn btn-sm btn-outline-danger" onclick="return confirm(' .
-            json_encode(get_string('remove_view_confirm', 'block_exaport')) . ');">' .
-            get_string('remove_view', 'block_exaport') . '</a>';
+        $remove = html_writer::tag('button', get_string('remove_view', 'block_exaport'), [
+            'type' => 'submit', 'class' => 'btn btn-sm btn-outline-danger',
+        ]);
+        $html .= category_template_editor::post_form($url, 'remove_view', $remove, ['id' => $view->id], 'remove_view_confirm',
+            ['data-template-save' => '']);
 
         // Share to teachers toggle button.
-        echo category_template_editor::render_teacher_sharing(
+        $html .= category_template_editor::render_teacher_sharing(
             $url, (int)$view->id, !empty($view->share_to_teachers), !empty($view->notify_teachers), true
         );
 
-        echo '</div>';
-        echo '</div>';
-        echo '</li>';
+        $html .= '</div></div></li>';
     }
-    echo '</ul>';
+    $html .= '</ul>';
 
     // Add new view button.
-    echo '<div class="mt-3">';
-    echo '<button type="button" class="btn btn-sm btn-outline-primary" data-action="add-view">' .
+    $html .= '<div class="mt-3">';
+    $html .= '<button type="button" class="btn btn-sm btn-outline-primary" data-action="add-view">' .
         get_string('add_view', 'block_exaport') . '</button>';
-    echo '</div>';
+    $html .= '</div>';
+    return html_writer::div($html, 'exaport-view-template-list border rounded bg-light p-3 mb-4');
+}
+
+/**
+ * Return the updated course-template controls after a background POST.
+ *
+ * @param array $result Rendered HTML or a user-facing error.
+ * @return never
+ */
+function block_exaport_template_response(array $result): never {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($result, JSON_THROW_ON_ERROR);
+    exit;
 }

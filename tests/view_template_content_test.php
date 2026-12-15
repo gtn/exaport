@@ -54,6 +54,14 @@ final class view_template_content_test extends \advanced_testcase {
         return [$course, $id];
     }
 
+    public function test_non_array_starter_template_configuration_is_empty(): void {
+        $this->resetAfterTest();
+        foreach (['null', 'false'] as $json) {
+            set_config('starter_view_templates', $json, 'block_exaport');
+            $this->assertSame([], view_template::get_starter_templates());
+        }
+    }
+
     public function test_content_roundtrip_and_layout_changes_preserve_all_blocks(): void {
         global $DB;
         $this->resetAfterTest();

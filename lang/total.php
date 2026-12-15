@@ -3778,6 +3778,10 @@ return [
         'Kategorien- und Sammelmappenstrukturen an Teilnehmer/innen verteilen',
         'Manage and distribute category and collection structures to students',
     ],
+    'category_distribution_heading' => [
+        'Kategorie-Verteilung',
+        'Category Distribution',
+    ],
     'starter_template_select' => [
         'Starter-Vorlage auswählen',
         'Select Starter Template',
@@ -3791,8 +3795,8 @@ return [
         'Load Template',
     ],
     'starter_template_load_confirm' => [
-        'Das Laden dieser Vorlage ersetzt die aktuelle Vorlage. Dies wirkt sich erst auf Teilnehmer/innen aus, wenn Sie verteilen. Fortfahren?',
-        'Loading this template will replace the current template. This does not affect student categories until you distribute. Continue?',
+        'Das Laden dieser Starter-Vorlage ersetzt die aktuelle Vorlage. Fortfahren?',
+        'Loading this starter template will replace the current template. Continue?',
     ],
     'starter_template_loaded' => [
         'Starter-Vorlage erfolgreich geladen',
@@ -3849,6 +3853,10 @@ return [
     'distribution_complete' => [
         'Verteilung abgeschlossen',
         'Distribution complete',
+    ],
+    'distribution_partial' => [
+        'Einige Sammelmappen konnten nicht verteilt werden',
+        'Some Collections could not be distributed',
     ],
     'distribution_summary' => [
         'Verteilungs-Zusammenfassung',
@@ -4003,10 +4011,6 @@ return [
         'Sammelmappe hinzufügen',
         'Add Collection',
     ],
-    'rename_view' => [
-        'Sammelmappe umbenennen',
-        'Rename Collection',
-    ],
     'remove_view' => [
         'Sammelmappe entfernen',
         'Remove Collection',
@@ -4023,10 +4027,6 @@ return [
         'Sammelmappe zur Vorlage hinzugefügt',
         'Collection added to template',
     ],
-    'view_renamed' => [
-        'Sammelmappe erfolgreich umbenannt',
-        'Collection renamed successfully',
-    ],
     'view_removed' => [
         'Sammelmappe aus Vorlage entfernt',
         'Collection removed from template',
@@ -4042,10 +4042,6 @@ return [
     'auto_distribute_views_on_enrolment' => [
         'Sammelmappen automatisch bei neuen Einschreibungen verteilen',
         'Automatically distribute collections to new enrolments',
-    ],
-    'no_views_to_distribute' => [
-        'Keine Sammelmappenvorlage zum Verteilen definiert',
-        'No collection template defined to distribute',
     ],
     'views_created' => [
         'Sammelmappen erstellt: {$a}',

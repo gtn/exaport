@@ -49,7 +49,7 @@ class view_template {
             return array();
         }
 
-        return $templates;
+        return is_array($templates) ? $templates : [];
     }
 
     /**
@@ -157,15 +157,12 @@ class view_template {
 
         view_layout::columns($layout);
 
-        $view = $DB->get_record('block_exaport_view_templ', array('id' => $viewid));
-        if (!$view) {
+        if (!$DB->record_exists('block_exaport_view_templ', ['id' => $viewid])) {
             return false;
         }
 
         $transaction = $DB->start_delegated_transaction();
-        $view->layout = $layout;
-        $view->timemodified = time();
-        $DB->update_record('block_exaport_view_templ', $view);
+        $DB->update_record('block_exaport_view_templ', (object)['id' => $viewid, 'layout' => $layout, 'timemodified' => time()]);
         // Preserve blocks from columns removed by a layout change by appending them to column one.
         self::save_blocks($viewid, self::get_blocks($viewid));
         $transaction->allow_commit();
@@ -276,45 +273,22 @@ class view_template {
     }
 
     /**
-     * Rename a view in the template
+     * Save the title and description of a Collection template together.
      *
-     * @param int $viewid View template ID
-     * @param string $newname New name
-     * @return bool Success
+     * @param int $templateid View template ID.
+     * @param string $name New title.
+     * @param string $description New description.
+     * @return void
      */
-    public static function rename_view($viewid, $newname) {
+    public static function update_title_and_description(int $templateid, string $name, string $description): void {
         global $DB;
 
-        $view = $DB->get_record('block_exaport_view_templ', array('id' => $viewid));
-        if (!$view) {
-            return false;
-        }
-
-        $view->name = $newname;
-        $view->timemodified = time();
-
-        return $DB->update_record('block_exaport_view_templ', $view);
-    }
-
-    /**
-     * Update description of a view in the template
-     *
-     * @param int $viewid View template ID
-     * @param string $description New description
-     * @return bool Success
-     */
-    public static function update_description($viewid, $description) {
-        global $DB;
-
-        $view = $DB->get_record('block_exaport_view_templ', array('id' => $viewid));
-        if (!$view) {
-            return false;
-        }
-
-        $view->description = $description;
-        $view->timemodified = time();
-
-        return $DB->update_record('block_exaport_view_templ', $view);
+        $DB->update_record('block_exaport_view_templ', (object)[
+            'id' => $templateid,
+            'name' => $name,
+            'description' => $description,
+            'timemodified' => time(),
+        ]);
     }
 
     /**

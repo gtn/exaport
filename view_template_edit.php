@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Edit the starting layout and content of a course view template.
+ * Edit the title, description, starting layout and content of a course view template.
  *
  * @package block_exaport
  * @copyright 2026 GTN - Global Training Network GmbH
@@ -26,8 +26,8 @@ require_once(__DIR__ . '/inc.php');
 
 $courseid = required_param('courseid', PARAM_INT);
 $id = required_param('id', PARAM_INT);
-$type = optional_param('type', 'layout', PARAM_ALPHA);
-if (!in_array($type, ['layout', 'content'], true)) {
+$type = optional_param('type', 'title', PARAM_ALPHA);
+if (!in_array($type, ['title', 'layout', 'content'], true)) {
     throw new invalid_parameter_exception('Unknown template editor tab.');
 }
 block_exaport_require_login($courseid);
@@ -41,6 +41,11 @@ $returnurl = new moodle_url('/blocks/exaport/category_distribution.php', ['cours
 $PAGE->set_url($url);
 $PAGE->requires->css('/blocks/exaport/css/views_mod.css');
 
+$name = $template->name;
+$description = $template->description ?? '';
+// Let teachers save the description of starter templates whose existing titles exceed the normal limit.
+$maxnamelength = max(255, core_text::strlen($name));
+$nameerror = '';
 if (data_submitted()) {
     require_sesskey();
     if (optional_param('cancel', false, PARAM_BOOL)) {
@@ -69,10 +74,31 @@ if (data_submitted()) {
             echo json_encode(['error' => $exception->getMessage()]);
             exit;
         }
-    } else {
+    } else if ($type === 'layout') {
         \block_exaport\view_template::update_layout($id, required_param('layout', PARAM_INT));
+    } else {
+        $submittedname = required_param('name', PARAM_RAW);
+        // Keep the exact saved title when the title field is unchanged.
+        if ($submittedname !== str_replace(["\r", "\n"], '', $name)) {
+            $name = trim(clean_param($submittedname, PARAM_TEXT));
+        }
+        $submitted = optional_param('description', $description, PARAM_RAW);
+        // Preserve saved formatting on a title-only edit. Browsers normalise line endings in form submissions.
+        $lineendings = ["\r\n", "\r"];
+        if (str_replace($lineendings, "\n", $submitted) !== str_replace($lineendings, "\n", $description)) {
+            $description = clean_param($submitted, PARAM_TEXT);
+        }
+        if ($name === '') {
+            $nameerror = get_string('titlenotemtpy', 'block_exaport');
+        } else if (core_text::strlen($name) > $maxnamelength) {
+            $nameerror = get_string('maximumchars', 'moodle', $maxnamelength);
+        } else {
+            \block_exaport\view_template::update_title_and_description($id, $name, $description);
+        }
     }
-    redirect($returnurl, get_string('changessaved'), null, 'success');
+    if ($nameerror === '') {
+        redirect($returnurl, get_string('changessaved'), null, 'success');
+    }
 }
 
 if ($type === 'content') {
@@ -92,12 +118,33 @@ if ($type === 'content') {
 block_exaport_print_header('category_distribution');
 echo $OUTPUT->heading(s($template->name), 3);
 echo $OUTPUT->render(new tabtree([
+    new tabobject('title', new moodle_url($url, ['type' => 'title']), get_string('viewtitle', 'block_exaport')),
     new tabobject('layout', new moodle_url($url, ['type' => 'layout']), get_string('viewlayout', 'block_exaport')),
     new tabobject('content', new moodle_url($url, ['type' => 'content']), get_string('viewcontent', 'block_exaport')),
 ], $type));
 echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'id' => 'view_edit_form']);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-if ($type === 'layout') {
+if ($type === 'title') {
+    $attributes = [
+        'type' => 'text', 'name' => 'name', 'id' => 'template-name', 'class' => 'form-control',
+        'value' => $name, 'required' => 'required', 'maxlength' => $maxnamelength,
+    ];
+    if ($nameerror !== '') {
+        $attributes['class'] .= ' is-invalid';
+        $attributes['aria-invalid'] = 'true';
+        $attributes['aria-describedby'] = 'template-name-error';
+    }
+    $label = html_writer::label(get_string('title', 'block_exaport'), 'template-name', false, ['class' => 'form-label']);
+    $field = html_writer::empty_tag('input', $attributes);
+    $error = $nameerror === '' ? '' : html_writer::div(s($nameerror), 'invalid-feedback', ['id' => 'template-name-error']);
+    echo html_writer::div($label . $field . $error, 'mb-3');
+
+    $label = html_writer::label(get_string('description'), 'template-description', false, ['class' => 'form-label']);
+    $field = html_writer::tag('textarea', "\n" . s($description), [
+        'name' => 'description', 'id' => 'template-description', 'class' => 'form-control', 'rows' => 3,
+    ]);
+    echo html_writer::div($label . $field, 'mb-3');
+} else if ($type === 'layout') {
     echo $PAGE->get_renderer('block_exaport')->view_layout_selector((int)($template->layout ?? 2));
 } else {
     echo html_writer::tag('p', get_string('view_template_content_instructions', 'block_exaport'));
@@ -119,7 +166,7 @@ echo html_writer::tag(
 echo ' ' . html_writer::tag(
     'button',
     get_string('cancel'),
-    ['type' => 'submit', 'name' => 'cancel', 'value' => 1, 'class' => 'btn btn-secondary']
+    ['type' => 'submit', 'name' => 'cancel', 'value' => 1, 'class' => 'btn btn-secondary', 'formnovalidate' => 'formnovalidate']
 );
 echo html_writer::end_div();
 echo html_writer::end_tag('form');

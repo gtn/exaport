@@ -573,17 +573,14 @@ $string['starter_view_template_select'] = 'Select Starter View Template';
 $string['current_view_template'] = 'Current View Template';
 $string['view_template_empty'] = 'No views in template. Add a view to get started.';
 $string['add_view'] = 'Add View';
-$string['rename_view'] = 'Rename View';
 $string['remove_view'] = 'Remove View';
 $string['remove_view_confirm'] = 'Are you sure you want to remove this view from the template? This will not delete existing student views.';
 $string['view_name_required'] = 'View name is required';
 $string['view_added'] = 'View added to template';
-$string['view_renamed'] = 'View renamed successfully';
 $string['view_removed'] = 'View removed from template';
 $string['distribute_views'] = 'Distribute Views';
 $string['distribute_views_now'] = 'Distribute Views Now';
 $string['auto_distribute_views_on_enrolment'] = 'Automatically distribute views to new enrolments';
-$string['no_views_to_distribute'] = 'No view template defined to distribute';
 $string['views_created'] = 'Views created: {$a}';
 $string['views_skipped'] = 'Views skipped (already exist): {$a}';
 

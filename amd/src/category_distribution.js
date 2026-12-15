@@ -22,54 +22,188 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, ModalSaveCancel, ModalEvents) {
+define(['jquery', 'core/modal_save_cancel', 'core/modal_events', 'core/notification', 'core/str', 'core/toast'],
+        function($, ModalSaveCancel, ModalEvents, Notification, Str, Toast) {
 
     var config = {};
 
     /**
-     * Submit a form with the given action and fields
+     * Submit a modal action through the course editor or the site-wide form.
      * @param {string} action The action to perform
      * @param {object} fields Additional fields to include in the form
+     * @param {HTMLButtonElement} trigger Button that opened the modal.
      */
-    var submitForm = function(action, fields) {
+    var submitForm = function(action, fields, trigger) {
+        if (!trigger.isConnected) {
+            return;
+        }
+        const allFields = {sesskey: config.sesskey, action, ...fields};
+        const section = trigger.closest('[data-template-section]');
+        if (section) {
+            const params = new FormData();
+            Object.entries(allFields).forEach(([name, value]) => params.set(name, value));
+            updateTemplate(section, config.url, params, trigger).catch(Notification.exception);
+            return;
+        }
+
         var form = document.createElement('form');
         form.method = 'POST';
         form.action = config.url;
 
-        var allFields = {
-            'sesskey': config.sesskey,
-            'action': action
-        };
-
-        // Merge additional fields
-        for (var key in fields) {
-            if (fields.hasOwnProperty(key)) {
-                allFields[key] = fields[key];
-            }
-        }
-
-        // Create hidden inputs
-        for (var fieldKey in allFields) {
-            if (allFields.hasOwnProperty(fieldKey)) {
-                var input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = fieldKey;
-                input.value = allFields[fieldKey];
-                form.appendChild(input);
-            }
-        }
-
+        Object.entries(allFields).forEach(([name, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.appendChild(input);
+        });
         document.body.appendChild(form);
         form.submit();
     };
 
     /**
+     * Escape plain text for Moodle APIs that render an HTML message.
+     *
+     * @param {string} message Message text.
+     * @return {string} Escaped message.
+     */
+    var escapeMessage = function(message) {
+        const text = document.createElement('span');
+        text.textContent = message;
+        return text.innerHTML;
+    };
+
+    /**
+     * Save a course template action and refresh the affected controls in place.
+     *
+     * @param {HTMLElement} section Category or Collection template section.
+     * @param {string} url Action URL.
+     * @param {FormData} params Submitted fields.
+     * @param {HTMLElement} trigger Button or checkbox that triggered the action.
+     * @param {HTMLFormElement|null} form Submitted form, if there is one on the page.
+     */
+    var updateTemplate = async function(section, url, params, trigger, form = null) {
+        const setting = form?.querySelector('[data-template-setting]');
+        if (section.getAttribute('aria-busy') === 'true') {
+            if (setting) {
+                setting.checked = setting.defaultChecked;
+            }
+            return;
+        }
+        params.set('templateajax', '1');
+
+        const controls = section.querySelectorAll(
+            '[data-template-contents] button:enabled, [data-template-contents] input[type="text"]:enabled, ' +
+            'form[data-template-load] button[type="submit"]:enabled, form[data-template-load] select:enabled, ' +
+            '[data-template-setting]:enabled, [data-template-setting-submit]:enabled'
+        );
+        const loadStatus = form?.matches('[data-template-load]') ? section.querySelector('[data-template-status]') : null;
+        const distributionStatus = trigger?.matches('[data-template-distribute]') ?
+            section.querySelector('[data-distribution-status]') : null;
+        const status = loadStatus ?? distributionStatus;
+        const distributeButton = section.querySelector('[data-template-distribute]');
+        let distributeDisabled = distributeButton?.disabled;
+        const hadFocus = !form || form.contains(document.activeElement);
+        let focusControl = trigger;
+        let errorMessage;
+        let result;
+        section.setAttribute('aria-busy', 'true');
+        controls.forEach(control => { control.disabled = true; });
+        if (distributeButton) {
+            distributeButton.disabled = true;
+        }
+        status?.replaceChildren();
+
+        try {
+            const response = await fetch(url, {method: 'POST', body: params});
+            result = await response.json();
+            if (!response.ok || !result || result.error || (setting && typeof result.checked !== 'boolean')) {
+                errorMessage = typeof result?.error === 'string' ? result.error : '';
+            } else if (typeof result.html === 'string' && form?.matches('[data-template-sharing]')) {
+                const fragment = document.createElement('template');
+                fragment.innerHTML = result.html.trim();
+                const replacement = fragment.content.firstElementChild;
+                if (!replacement?.matches('form[data-template-sharing]')) {
+                    throw new Error();
+                }
+                form.replaceWith(replacement);
+                const replacements = Array.from(replacement.querySelectorAll('button[type="submit"]:enabled'));
+                focusControl = replacements.find(button => button.value === trigger?.value) ?? replacements[0];
+            } else if (typeof result.html === 'string') {
+                const contents = section.querySelector('[data-template-contents]');
+                contents.innerHTML = result.html;
+                if (typeof result.candistribute === 'boolean') {
+                    distributeDisabled = !result.candistribute;
+                }
+                if (trigger && !trigger.isConnected) {
+                    const {action, id, pid} = trigger.dataset;
+                    focusControl = Array.from(contents.querySelectorAll('button[data-action]')).find(({dataset}) =>
+                        action === dataset.action && id === dataset.id && pid === dataset.pid
+                    ) ?? contents.querySelector('button:enabled, input[type="text"]:enabled');
+                }
+            }
+        } catch {
+            errorMessage = '';
+        } finally {
+            controls.forEach(control => { control.disabled = false; });
+            if (distributeButton) {
+                distributeButton.disabled = distributeDisabled;
+            }
+            if (setting) {
+                if (errorMessage === undefined) {
+                    setting.defaultChecked = result.checked;
+                    const fallback = form.querySelector('[data-template-setting-submit]');
+                    if (fallback) {
+                        fallback.hidden = true;
+                        if (focusControl === fallback) {
+                            focusControl = setting;
+                        }
+                    }
+                }
+                setting.checked = setting.defaultChecked;
+            }
+            section.removeAttribute('aria-busy');
+            if (hadFocus && (document.activeElement === document.body || document.activeElement === trigger ||
+                    form?.contains(document.activeElement))) {
+                focusControl?.focus({preventScroll: true});
+            }
+        }
+
+        if (errorMessage !== undefined) {
+            const message = escapeMessage(errorMessage || await Str.get_string('errorsavingrequest', 'error'));
+            await Notification.alert(Str.get_string('error', 'core'), message, Str.get_string('ok', 'core'));
+        } else if (result.message) {
+            const type = result.type === 'warning' ? 'warning' : 'success';
+            if (status) {
+                const banner = document.createElement('div');
+                banner.className = 'alert alert-' + type;
+                banner.textContent = result.message;
+                if (result.details?.length) {
+                    const list = document.createElement('ul');
+                    list.className = 'mb-0';
+                    result.details.forEach(detail => {
+                        const item = document.createElement('li');
+                        item.textContent = detail;
+                        list.appendChild(item);
+                    });
+                    banner.appendChild(list);
+                }
+                status.appendChild(banner);
+            } else {
+                await Toast.add(escapeMessage(result.message), {type});
+            }
+        }
+    };
+
+    /**
      * Add a subcategory to a parent
+     * @param {HTMLButtonElement} trigger Button that opened the modal.
      * @param {int} pid Parent category ID
      */
-    var addSubcategory = function(pid) {
+    var addSubcategory = function(trigger, pid) {
         ModalSaveCancel.create({
             title: config.strings.addSubcategory || 'Add Subcategory',
+            returnElement: trigger,
             body: '<div class="form-group">' +
                   '<label for="category-name-input">' + config.strings.categoryNameRequired + '</label>' +
                   '<input type="text" class="form-control" id="category-name-input" autofocus>' +
@@ -83,7 +217,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
                     submitForm('add_category', {
                         'pid': pid,
                         'name': name
-                    });
+                    }, trigger);
                 }
             });
 
@@ -100,12 +234,13 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
 
     /**
      * Rename a category
-     * @param {int} id Category ID
-     * @param {string} oldname Current category name
+     * @param {HTMLButtonElement} trigger Button for the Category being renamed.
      */
-    var renameCategory = function(id, oldname) {
+    var renameCategory = function(trigger) {
+        const {id, name: oldname} = trigger.dataset;
         ModalSaveCancel.create({
             title: config.strings.renameCategory || 'Rename Category',
+            returnElement: trigger,
             body: '<div class="form-group">' +
                   '<label for="category-name-input">' + config.strings.categoryNameRequired + '</label>' +
                   '<input type="text" class="form-control" id="category-name-input" autofocus>' +
@@ -121,7 +256,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
                     submitForm('rename_category', {
                         'id': id,
                         'name': name
-                    });
+                    }, trigger);
                 }
             });
 
@@ -163,6 +298,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
     var moveCategory = function(button) {
         ModalSaveCancel.create({
             title: config.strings.moveCategory || 'Move Category',
+            returnElement: button,
             body: '<div class="form-group">' +
                   '<label for="parent-select">' + config.strings.selectParent + '</label>' +
                   '<select class="form-control" id="parent-select"></select>' +
@@ -177,7 +313,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
                 submitForm('move_category', {
                     'id': button.dataset.id,
                     'newpid': select.value
-                });
+                }, button);
             });
 
             modal.show();
@@ -187,24 +323,13 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
     };
 
     /**
-     * Toggle share to teachers setting for a category
-     * @param {int} id Category ID
-     * @param {boolean} currentState Current share state
-     */
-    var toggleShareToTeachers = function(id, currentState) {
-        var newState = !currentState;
-        submitForm('toggle_share_to_teachers', {
-            'id': id,
-            'share_to_teachers': newState ? '1' : '0'
-        });
-    };
-
-    /**
      * Add a new view
+     * @param {HTMLButtonElement} trigger Button that opened the modal.
      */
-    var addView = function() {
+    var addView = function(trigger) {
         ModalSaveCancel.create({
             title: config.strings.addView || 'Add View',
+            returnElement: trigger,
             body: '<div class="form-group">' +
                   '<label for="view-name-input">' + config.strings.viewNameRequired + '</label>' +
                   '<input type="text" class="form-control" id="view-name-input" autofocus>' +
@@ -217,7 +342,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
                 if (name) {
                     submitForm('add_view', {
                         'name': name
-                    });
+                    }, trigger);
                 }
             });
 
@@ -233,91 +358,21 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
     };
 
     /**
-     * Rename a view
-     * @param {int} id View ID
-     * @param {string} oldname Current view name
+     * Show confirmation before distributing a course Category or Collection template.
+     * @param {HTMLButtonElement} trigger Button that opened the modal.
      */
-    var renameView = function(id, oldname) {
+    var confirmDistribution = function(trigger) {
+        const isCollection = trigger.dataset.action === 'distribute-views';
+        const strings = config.strings;
         ModalSaveCancel.create({
-            title: config.strings.renameView || 'Rename View',
-            body: '<div class="form-group">' +
-                  '<label for="view-name-input">' + config.strings.viewNameRequired + '</label>' +
-                  '<input type="text" class="form-control" id="view-name-input" value="' +
-                  $('<div>').text(oldname).html() + '" autofocus>' +
-                  '</div>'
+            title: isCollection ? strings.confirmDistributeViewsTitle : strings.confirmDistributeCategoriesTitle,
+            returnElement: trigger,
+            body: isCollection ? strings.confirmDistributeViewsBody : strings.confirmDistributeCategoriesBody,
         }).then(function(modal) {
-            modal.setSaveButtonText(config.strings.save || 'Save');
+            modal.setSaveButtonText(strings.distribute);
 
             modal.getRoot().on(ModalEvents.save, function() {
-                var name = modal.getRoot().find('#view-name-input').val();
-                if (name && name !== oldname) {
-                    submitForm('rename_view', {
-                        'id': id,
-                        'name': name
-                    });
-                }
-            });
-
-            modal.show();
-
-            // Focus and select input after modal is shown
-            modal.getRoot().on(ModalEvents.shown, function() {
-                var input = modal.getRoot().find('#view-name-input')[0];
-                input.focus();
-                input.select();
-            });
-
-            return modal;
-        });
-    };
-
-    /**
-     * Toggle share to teachers setting for a view
-     * @param {int} id View ID
-     * @param {boolean} currentState Current share state
-     */
-    var toggleViewShareToTeachers = function(id, currentState) {
-        var newState = !currentState;
-        submitForm('toggle_view_share', {
-            'id': id,
-            'share_to_teachers': newState ? '1' : '0'
-        });
-    };
-
-    /**
-     * Show confirmation dialog before distributing categories
-     */
-    var confirmDistributeCategories = function() {
-        ModalSaveCancel.create({
-            title: config.strings.confirmDistributeCategoriesTitle || 'Confirm Distribution',
-            body: config.strings.confirmDistributeCategoriesBody ||
-                'Are you sure you want to distribute the category structure to all enrolled students? ' +
-                'This will create categories for students who do not already have them.'
-        }).then(function(modal) {
-            modal.setSaveButtonText(config.strings.distribute || 'Distribute');
-
-            modal.getRoot().on(ModalEvents.save, function() {
-                submitForm('distribute_now', {});
-            });
-
-            modal.show();
-        });
-    };
-
-    /**
-     * Show confirmation dialog before distributing views
-     */
-    var confirmDistributeViews = function() {
-        ModalSaveCancel.create({
-            title: config.strings.confirmDistributeViewsTitle || 'Confirm Distribution',
-            body: config.strings.confirmDistributeViewsBody ||
-                'Are you sure you want to distribute the view templates to all enrolled students? ' +
-                'This will create views for students who do not already have them.'
-        }).then(function(modal) {
-            modal.setSaveButtonText(config.strings.distribute || 'Distribute');
-
-            modal.getRoot().on(ModalEvents.save, function() {
-                submitForm('distribute_views_now', {});
+                submitForm(isCollection ? 'distribute_views_now' : 'distribute_now', {}, trigger);
             });
 
             modal.show();
@@ -331,9 +386,38 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
     var init = function(cfg) {
         config = cfg;
 
-        $('.exaport-distribution').on('submit', 'form[data-exaport-confirm]', function(e) {
-            if (!window.confirm(this.dataset.exaportConfirm)) {
+        const editor = $('.exaport-distribution');
+        const templateForms = 'form[data-template-sharing], form[data-template-load], form[data-template-save]';
+        editor.on('submit', `${templateForms}, form[data-exaport-confirm]`, function(e) {
+            const section = this.matches(templateForms) ? this.closest('[data-template-section]') : null;
+            if (section?.getAttribute('aria-busy') === 'true' ||
+                    (this.dataset.exaportConfirm && !window.confirm(this.dataset.exaportConfirm))) {
                 e.preventDefault();
+                return;
+            }
+            if (section && !e.isDefaultPrevented()) {
+                e.preventDefault();
+                const submitter = e.originalEvent?.submitter ?? this.querySelector('button[type="submit"]:enabled');
+                const params = new FormData(this);
+                if (submitter?.name) {
+                    params.set(submitter.name, submitter.value);
+                }
+                updateTemplate(section, this.getAttribute('action'), params, submitter, this).catch(Notification.exception);
+            }
+        });
+
+        editor.on('change', 'input[data-template-setting]', function() {
+            const section = this.closest('[data-template-section]');
+            if (section && this.form) {
+                updateTemplate(section, this.form.getAttribute('action'), new FormData(this.form), this, this.form)
+                    .catch(Notification.exception);
+            }
+        });
+
+        document.querySelectorAll('[data-template-section] [data-template-setting-submit]').forEach(button => {
+            const setting = button.form?.querySelector('[data-template-setting]');
+            if (setting && setting.checked === setting.defaultChecked) {
+                button.hidden = true;
             }
         });
 
@@ -341,62 +425,32 @@ define(['jquery', 'core/modal_save_cancel', 'core/modal_events'], function($, Mo
         $(document).on('click', '[data-action="add-category"]', function(e) {
             e.preventDefault();
             // Add root category (pid = 0)
-            addSubcategory(0);
+            addSubcategory(this, 0);
         });
 
         $(document).on('click', '[data-action="add-subcategory"]', function(e) {
             e.preventDefault();
-            var pid = $(this).data('pid');
-            addSubcategory(pid);
+            addSubcategory(this, this.dataset.pid);
         });
 
         $(document).on('click', '[data-action="rename-category"]', function(e) {
             e.preventDefault();
-            var id = $(this).data('id');
-            renameCategory(id, this.dataset.name);
+            renameCategory(this);
         });
 
-        $('.exaport-distribution').on('click', '[data-action="move-category"]', function(e) {
+        editor.on('click', '[data-action="move-category"]', function(e) {
             e.preventDefault();
             moveCategory(this);
         });
 
-        $(document).on('click', '[data-action="toggle-share"]', function(e) {
-            e.preventDefault();
-            var id = $(this).data('id');
-            var currentState = $(this).data('shared') == '1'; // === would not work, as it is int
-            toggleShareToTeachers(id, currentState);
-        });
-
-        // View event handlers
         $(document).on('click', '[data-action="add-view"]', function(e) {
             e.preventDefault();
-            addView();
+            addView(this);
         });
 
-        $(document).on('click', '[data-action="rename-view"]', function(e) {
+        $(document).on('click', '[data-action="distribute-categories"], [data-action="distribute-views"]', function(e) {
             e.preventDefault();
-            var id = $(this).data('id');
-            var name = $(this).data('name');
-            renameView(id, name);
-        });
-
-        $(document).on('click', '[data-action="toggle-view-share"]', function(e) {
-            e.preventDefault();
-            var id = $(this).data('id');
-            var currentState = $(this).data('shared') == '1';
-            toggleViewShareToTeachers(id, currentState);
-        });
-
-        // Distribution confirmation handlers
-        $(document).on('click', '[data-action="distribute-categories"]', function(e) {
-            e.preventDefault();
-            confirmDistributeCategories();
-        });
-
-        $(document).on('click', '[data-action="distribute-views"]', function(e) {
-            e.preventDefault();
-            confirmDistributeViews();
+            confirmDistribution(this);
         });
     };
 

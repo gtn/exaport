@@ -53,7 +53,7 @@ final class view_template_layout_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
         $student = $generator->create_user();
-        $templateid = view_template::add_view($course->id, 'Portfolio');
+        $templateid = view_template::add_view($course->id, 'Portfolio', 'Original description');
         if ($layout !== null) {
             view_template::update_layout($templateid, $layout);
         }
@@ -62,6 +62,7 @@ final class view_template_layout_test extends \advanced_testcase {
 
         $this->assertSame(['created' => 1, 'skipped' => 0], $result);
         $this->assertEquals($expected, $DB->get_field('block_exaportview', 'layout', ['userid' => $student->id]));
+        $this->assertSame('Original description', $DB->get_field('block_exaportview', 'description', ['userid' => $student->id]));
     }
 
     public function test_manual_and_enrolment_distribution_preserve_student_edits(): void {
@@ -71,18 +72,22 @@ final class view_template_layout_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
         $student = $generator->create_user();
-        $templateid = view_template::add_view($course->id, 'Portfolio');
+        $templateid = view_template::add_view($course->id, 'Starter title');
         view_template::update_layout($templateid, 5);
+        view_template::update_title_and_description($templateid, 'Portfolio', 'Description for the first distribution');
         $generator->enrol_user($student->id, $course->id, 'student');
 
         $result = view_distributor::distribute_to_course($course->id);
         $this->assertSame(1, $result['created']);
         $view = $DB->get_record('block_exaportview', ['userid' => $student->id], '*', MUST_EXIST);
         $this->assertEquals(5, $view->layout);
+        $this->assertSame('Portfolio', $view->name);
+        $this->assertSame('Description for the first distribution', $view->description);
         $view->layout = 1;
         $view->description = 'Student content';
         $DB->update_record('block_exaportview', $view);
 
+        view_template::update_title_and_description($templateid, 'Portfolio', '');
         view_distributor::update_settings($course->id, true);
         $newstudent = $generator->create_user();
         $generator->enrol_user($newstudent->id, $course->id, 'student');
@@ -93,6 +98,7 @@ final class view_template_layout_test extends \advanced_testcase {
             ob_end_clean();
         }
         $this->assertEquals(5, $DB->get_field('block_exaportview', 'layout', ['userid' => $newstudent->id]));
+        $this->assertSame('', (string)$DB->get_field('block_exaportview', 'description', ['userid' => $newstudent->id]));
 
         view_template::update_layout($templateid, 10);
         $result = view_distributor::distribute_to_course($course->id);

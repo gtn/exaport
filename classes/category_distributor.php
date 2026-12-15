@@ -340,10 +340,11 @@ class category_distributor {
         global $DB;
 
         $settings = self::get_settings($courseid);
-        $settings->auto_distribute = $auto_distribute ? 1 : 0;
-        $settings->timemodified = time();
-
-        return $DB->update_record('block_exaport_templ_dist', $settings);
+        return $DB->update_record('block_exaport_templ_dist', (object)[
+            'id' => $settings->id,
+            'auto_distribute' => $auto_distribute ? 1 : 0,
+            'timemodified' => time(),
+        ]);
     }
 
     /**
@@ -358,8 +359,10 @@ class category_distributor {
         global $DB;
 
         $settings = self::get_settings($courseid);
-        $settings->rename_root_on_copy = (int)$enabled;
-        $settings->timemodified = time();
-        return $DB->update_record('block_exaport_templ_dist', $settings);
+        return $DB->update_record('block_exaport_templ_dist', (object)[
+            'id' => $settings->id,
+            'rename_root_on_copy' => (int)$enabled,
+            'timemodified' => time(),
+        ]);
     }
 }

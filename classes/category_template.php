@@ -232,15 +232,13 @@ class category_template {
     public static function rename_category($categoryid, $newname) {
         global $DB;
 
-        $category = $DB->get_record('block_exaport_course_templ', array('id' => $categoryid));
-        if (!$category) {
+        if (!$DB->record_exists('block_exaport_course_templ', ['id' => $categoryid])) {
             return false;
         }
 
-        $category->name = $newname;
-        $category->timemodified = time();
-
-        return $DB->update_record('block_exaport_course_templ', $category);
+        return $DB->update_record('block_exaport_course_templ', (object)[
+            'id' => $categoryid, 'name' => $newname, 'timemodified' => time(),
+        ]);
     }
 
     /**
@@ -253,8 +251,7 @@ class category_template {
     public static function move_category($categoryid, $newpid) {
         global $DB;
 
-        $category = $DB->get_record('block_exaport_course_templ', array('id' => $categoryid));
-        if (!$category) {
+        if ((int)$categoryid === (int)$newpid || !$DB->record_exists('block_exaport_course_templ', ['id' => $categoryid])) {
             return false;
         }
 
@@ -266,10 +263,9 @@ class category_template {
             }
         }
 
-        $category->pid = $newpid;
-        $category->timemodified = time();
-
-        return $DB->update_record('block_exaport_course_templ', $category);
+        return $DB->update_record('block_exaport_course_templ', (object)[
+            'id' => $categoryid, 'pid' => $newpid, 'timemodified' => time(),
+        ]);
     }
 
     /**

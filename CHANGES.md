@@ -1,3 +1,8 @@
+### v5.2 (2026121600) ###
+* Course Category and Collection presets now save in place and show save feedback.
+* Collection presets have a dedicated tab for editing the title and description.
+* Added a Notify teachers option for shared Collection presets.
+
 ### v5.2 (2026121400) ###
 * Added Save and notify for Pages shared directly or through a Category. Regular saves stay quiet. Notifications name the saved Page and link directly to it.
 * Added a Notify teachers option to course Category presets for newly distributed Categories.

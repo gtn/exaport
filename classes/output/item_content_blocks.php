@@ -254,29 +254,34 @@ class item_content_blocks implements renderable, templatable {
         $data = $data ?? $this->export_for_template($output);
         $html = '';
         foreach ($data['blocks'] as $block) {
-            $html .= \html_writer::start_div('exaport-item-content-pdf');
+            $files = $block['files'] ?? [];
+            // Short photo captions stay on the same printed page as the image.
+            $photo = count($files) === 1 && !empty($files[0]['isimage']) && $block['title'] !== ''
+                && $block['content'] === '' && empty($block['linkurl']);
+            $tag = $photo ? 'figure' : 'div';
+            $html .= \html_writer::start_tag($tag, ['class' => 'exaport-item-content-pdf']);
             if ($block['title'] !== '') {
-                $html .= \html_writer::tag('strong', $block['title']);
+                $html .= \html_writer::div(\html_writer::tag('strong', s($block['title'])));
             }
             if ($block['content'] !== '') {
                 $html .= \html_writer::div($block['content']);
             }
             if (!empty($block['linkurl'])) {
-                $html .= \html_writer::div(\html_writer::link($block['linkurl'], $block['linkurl']));
+                $html .= \html_writer::div(\html_writer::link($block['linkurl'], s($block['linkurl'])));
             }
-            foreach ($block['files'] ?? [] as $file) {
+            foreach ($files as $file) {
                 if ($file['isimage']) {
-                    $html .= \html_writer::empty_tag('img', [
+                    $html .= \html_writer::div(\html_writer::empty_tag('img', [
                         'src' => $file['url'],
                         'alt' => $file['name'],
                         'class' => 'exaport-item-content-thumbnail',
-                    ]);
+                    ]));
                 } else {
-                    $html .= \html_writer::div(\html_writer::link($file['url'], $file['name']) .
+                    $html .= \html_writer::div(s($file['name']) .
                         ' (' . s($file['size']) . ')', 'exaport-item-content-file');
                 }
             }
-            $html .= \html_writer::end_div();
+            $html .= \html_writer::end_tag($tag);
         }
         return $html;
     }

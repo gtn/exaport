@@ -4,6 +4,8 @@
 
 namespace block_exaport;
 
+use block_exaport\form\collection_pdf_settings;
+use block_exaport\local\collection_pdf;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 defined('MOODLE_INTERNAL') || die();
@@ -137,27 +139,152 @@ final class pdf_file_access_test extends \advanced_testcase {
         return (object)compact('owner', 'recipient', 'viewid', 'itemid', 'block', 'context', 'file', 'url', 'setting', 'png', 'access');
     }
 
+    public function test_settings_preserve_legacy_choices_and_limit_custom_fonts_and_personal_details(): void {
+        $settings = collection_pdf_settings::normalise([
+            'fontfamily' => 'Times New Roman', 'fontsize' => '18', 'pagesize' => 'a3', 'pageorient' => 'Landscape',
+            'showmetadata' => 1, 'showuseremail' => 1,
+        ]);
+        $this->assertSame('times', $settings['fontfamily']);
+        $this->assertSame(18, $settings['fontsize']);
+        $this->assertSame('A3', $settings['pagesize']);
+        $this->assertSame('landscape', $settings['pageorient']);
+        $this->assertSame(1, $settings['showuseremail']);
+
+        $settings = collection_pdf_settings::normalise([
+            'fontfamily' => 123, 'fontsize' => 100, 'pagesize' => 'unknown', 'showmetadata' => 0, 'showuseremail' => 1,
+        ]);
+        $this->assertSame('freesans', $settings['fontfamily']);
+        $this->assertSame(20, $settings['fontsize']);
+        $this->assertSame('A4', $settings['pagesize']);
+        $this->assertSame(0, $settings['showuseremail']);
+    }
+
+    public function test_collection_metadata_respects_the_viewers_profile_permissions(): void {
+        $fixture = $this->fixture('public');
+        $owner = $fixture->owner;
+        $owner->maildisplay = 0;
+        $settings = collection_pdf_settings::normalise(['showmetadata' => 1, 'showuseremail' => 1]);
+        $pdf = new collection_pdf($settings, $fixture->access);
+
+        $this->setUser($owner);
+        $document = $pdf->prepare('Cover', '', [[]], [100], $owner);
+        $this->assertStringContainsString($owner->email, $document[0]);
+        $this->setGuestUser();
+        $document = $pdf->prepare('Cover', '', [[]], [100], $owner);
+        $this->assertStringNotContainsString($owner->email, $document[0]);
+    }
+
+    public function test_repository_references_are_not_embedded_in_print_html(): void {
+        $fixture = $this->fixture('public');
+        $this->setUser($fixture->owner);
+        $fs = get_file_storage();
+        $repositories = \repository::get_instances(['type' => 'user']);
+        $repository = reset($repositories);
+        $original = [
+            'contextid' => $fixture->context->id, 'component' => 'user', 'filearea' => 'private',
+            'itemid' => 0, 'filepath' => '/', 'filename' => 'original.png',
+        ];
+        $fs->create_file_from_string($original, $fixture->png);
+        $fs->create_file_from_reference([
+            'contextid' => $fixture->context->id, 'component' => 'block_exaport', 'filearea' => 'item_content_file',
+            'itemid' => $fixture->block->id, 'filepath' => '/nested/', 'filename' => 'alias.png', 'mimetype' => 'image/png',
+        ], $repository->id, $fs->pack_reference($original));
+
+        $this->setGuestUser();
+        $url = str_replace('image%20space.png', 'alias.png', $fixture->url);
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $fixture->access));
+    }
+
+    public function test_collection_document_uses_file_permissions_and_removes_share_urls(): void {
+        $fixture = $this->fixture('public');
+        $settings = collection_pdf_settings::normalise([]);
+        $export = new collection_pdf($settings, $fixture->access);
+        $photo = \html_writer::empty_tag('img', ['src' => $fixture->url, 'alt' => 'Portfolio photo']);
+        $block = \html_writer::tag('figure', 'Photo label' . $photo, ['class' => 'exaport-item-content-pdf']);
+        $block .= \html_writer::link($fixture->url, 'Attachment label');
+        $block .= \html_writer::link($fixture->url, s($fixture->url));
+        $block .= '<a href="https://example.org/?%61ccess=hidden">Link label</a>';
+        $block .= '<a href="https://example.org/?sesskey=hidden">https://example.org/?sesskey=hidden</a>';
+        $block .= '<img src="https://example.invalid/photo.png" onerror="alert(1)" alt="External photo">';
+        $block .= '<a href="https://example.org/reflection">Reading reference</a>';
+        $block .= '<tcpdf method="AddPage"></tcpdf><style>body { color: red; }</style>';
+
+        $document = $export->prepare('Cover', '<p>Description</p>', [[$block]], [100], $fixture->owner);
+        $content = implode('', $document);
+        $this->assertStringContainsString('data:image/png;base64,', $content);
+        $this->assertStringContainsString('nobr="true">Photo label', $content);
+        $this->assertStringContainsString('Attachment label', $content);
+        $this->assertStringContainsString('href="https://example.org/reflection"', $content);
+        $this->assertStringContainsString('Link label', $content);
+        $this->assertStringNotContainsString('hidden', $content);
+        $this->assertStringNotContainsString($fixture->access, $content);
+        $this->assertStringNotContainsString('example.invalid', $content);
+        $this->assertStringNotContainsString('onerror', $content);
+        $this->assertStringNotContainsString('<tcpdf', $content);
+        $this->assertStringNotContainsString('<style', $content);
+
+        set_config('block_exaport_disable_externaccess', 1);
+        $document = $export->prepare('Cover', '', [[$block]], [100], $fixture->owner);
+        $content = implode('', $document);
+        $this->assertStringNotContainsString('data:image/', $content);
+        $this->assertStringContainsString('Portfolio photo', $content);
+    }
+
+    public function test_thin_image_does_not_prevent_the_other_content_from_rendering(): void {
+        $fixture = $this->fixture('public');
+        $image = imagecreatetruecolor(4000, 1);
+        ob_start();
+        imagepng($image);
+        $bytes = ob_get_clean();
+        get_file_storage()->create_file_from_string([
+            'contextid' => $fixture->context->id, 'component' => 'block_exaport', 'filearea' => 'item_content_file',
+            'itemid' => $fixture->block->id, 'filepath' => '/nested/', 'filename' => 'line.png',
+        ], $bytes);
+
+        $url = substr($fixture->url, 0, strrpos($fixture->url, '/') + 1) . 'line.png';
+        $block = \html_writer::empty_tag('img', ['src' => $url, 'alt' => 'Divider']) . '<p>Reflection</p>';
+        $settings = collection_pdf_settings::normalise([]);
+        $export = new collection_pdf($settings, $fixture->access);
+        $document = $export->prepare('Cover', '', [[$block]], [100], $fixture->owner);
+        $this->assertStringContainsString('>Cover</h1>', $document[0]);
+        $this->assertSame('Divider<p>Reflection</p>', $document[1]);
+    }
+
+    public function test_collection_document_preserves_columns_and_relative_widths(): void {
+        $fixture = $this->fixture('public');
+        $settings = collection_pdf_settings::normalise([]);
+        $export = new collection_pdf($settings, $fixture->access);
+        $columns = [['<h2>Left</h2>'], ['<h2>Middle</h2>'], ['<h2>Right</h2>']];
+        $document = $export->prepare('Cover', '', $columns, view_layout::column_weights(6), $fixture->owner);
+
+        $table = $document[1];
+        $this->assertSame(2, substr_count($table, 'style="width: 43.500mm"'));
+        $this->assertSame(1, substr_count($table, 'style="width: 87.000mm"'));
+        $this->assertSame(2, substr_count($table, 'style="width: 4.000mm"'));
+        $this->assertMatchesRegularExpression('/>Left<.*>Middle<.*>Right</', $table);
+        $this->assertSame('210.000mm', $export->preview_paper()['width']);
+    }
+
     /** @dataProvider shared_images */
     #[DataProvider('shared_images')]
     public function test_pdf_images_follow_sharing_and_policy_revocation(string $channel, string $area, bool $slasharguments): void {
         global $DB, $USER;
         $f = $this->fixture($channel, $area, $slasharguments);
         $viewerid = $USER->id;
-        $expected = 'data:image/png;base64,' . base64_encode($f->png);
-        $this->assertSame($expected, block_exaport_pdf_image_data_url($f->url));
+        $this->assertSame($f->file->get_contenthash(), block_exaport_get_pdf_image_file($f->url, $f->access)->get_contenthash());
         $this->assertSame($viewerid, $USER->id);
         if ($f->setting !== '') {
             set_config($f->setting, 1);
         } else {
             $DB->delete_records('block_exaportviewshar', ['viewid' => $f->viewid]);
         }
-        $this->assertSame('', block_exaport_pdf_image_data_url($f->url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
         if ($f->setting !== '') {
             set_config($f->setting, 0);
         } else {
             $DB->insert_record('block_exaportviewshar', ['viewid' => $f->viewid, 'userid' => $f->recipient->id]);
         }
-        $this->assertSame($expected, block_exaport_pdf_image_data_url($f->url));
+        $this->assertSame($f->file->get_contenthash(), block_exaport_get_pdf_image_file($f->url, $f->access)->get_contenthash());
     }
 
     public function test_known_collection_hash_cannot_authorise_another_owners_file(): void {
@@ -192,7 +319,7 @@ final class pdf_file_access_test extends \advanced_testcase {
         global $DB;
         $f = $this->fixture();
         $DB->delete_records('block_exaportviewblock', ['viewid' => $f->viewid]);
-        $this->assertSame('', block_exaport_pdf_image_data_url($f->url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
         $DB->insert_record('block_exaportviewblock', ['viewid' => $f->viewid, 'itemid' => $f->itemid, 'type' => 'item']);
 
         $other = $this->getDataGenerator()->create_user();
@@ -201,9 +328,9 @@ final class pdf_file_access_test extends \advanced_testcase {
         $context = \context_user::instance($other->id);
         get_file_storage()->create_file_from_storedfile(['contextid' => $context->id], $f->file);
         $url = str_replace('/' . $f->context->id . '/block_exaport/', '/' . $context->id . '/block_exaport/', $f->url);
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($url));
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
         $DB->delete_records('block_exaportitemshar', ['itemid' => $f->itemid]);
-        $this->assertSame('', block_exaport_pdf_image_data_url($url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
     }
 
     public function test_only_local_pluginfile_images_can_be_embedded(): void {
@@ -214,12 +341,12 @@ final class pdf_file_access_test extends \advanced_testcase {
                 str_replace('/block_exaport/', '/user/', $f->url),
                 str_replace('/item_content_file/', '/unknown_area/', $f->url),
                 $CFG->wwwroot . '/pluginfile.php?file[]=invalid'] as $url) {
-            $this->assertSame('', block_exaport_pdf_image_data_url($url));
+            $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
         }
         $fileinfo = ['contextid' => $f->context->id, 'component' => 'block_exaport', 'filearea' => 'item_content_file',
             'itemid' => $f->block->id, 'filepath' => '/nested/', 'filename' => 'private.txt'];
         get_file_storage()->create_file_from_string($fileinfo, 'Not an image');
-        $this->assertSame('', block_exaport_pdf_image_data_url(str_replace('image%20space.png', 'private.txt', $f->url)));
+        $this->assertFalse(block_exaport_get_pdf_image_file(str_replace('image%20space.png', 'private.txt', $f->url), $f->access));
     }
 
     public function test_cv_images_require_ownership_or_the_exact_shared_section(): void {
@@ -238,14 +365,24 @@ final class pdf_file_access_test extends \advanced_testcase {
         $base = $CFG->wwwroot . '/pluginfile.php/' . $f->context->id . '/block_exaport/';
         $cover = $base . 'resume_editor_cover/' . $resumeid . '/cv.png';
         $goals = $base . 'resume_editor_goalspersonal/' . $resumeid . '/cv.png';
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($cover));
-        $this->assertSame('', block_exaport_pdf_image_data_url($goals));
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($cover, $f->access));
+        $this->assertFalse(block_exaport_get_pdf_image_file($goals, $f->access));
         $_GET['access'] = 'resume/' . $resumeid . '/' . $f->owner->id;
         $this->setUser($f->recipient);
-        $this->assertSame('', block_exaport_pdf_image_data_url($cover));
+        $this->assertFalse(block_exaport_get_pdf_image_file($cover, $f->access));
         $this->setUser($f->owner);
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($cover));
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($goals));
+        $this->assertNotEmpty(block_exaport_get_authorized_file($f->context, 'resume_editor_cover', [$resumeid, 'cv.png']));
+        $this->assertNotEmpty(block_exaport_get_authorized_file($f->context, 'resume_editor_goalspersonal', [$resumeid, 'cv.png']));
+        $this->assertFalse(block_exaport_get_pdf_image_file($cover, $f->access));
+    }
+
+    public function test_image_must_belong_to_the_collection_being_exported(): void {
+        $other = $this->fixture('public');
+        $current = $this->fixture('public');
+
+        // The guest can open either Collection, but one PDF must not pull images from the other.
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($other->url, $other->access));
+        $this->assertFalse(block_exaport_get_pdf_image_file($other->url, $current->access));
     }
 
     public function test_collection_text_and_profile_images_follow_their_sharing_boundaries(): void {
@@ -256,20 +393,20 @@ final class pdf_file_access_test extends \advanced_testcase {
             'filearea' => 'view_content', 'itemid' => $f->viewid, 'filepath' => '/', 'filename' => 'view.png',
         ], $f->file);
         $url = $base . 'view_content/' . $f->access . '/view.png';
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($url));
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
         set_config('block_exaport_disable_externaccess', 1);
-        $this->assertSame('', block_exaport_pdf_image_data_url($url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
         set_config('block_exaport_disable_externaccess', 0);
 
         get_file_storage()->create_file_from_storedfile([
             'filearea' => 'personal_information', 'itemid' => $f->owner->id, 'filepath' => '/', 'filename' => 'profile.png',
         ], $f->file);
         $url = $base . 'personal_information_view/' . $f->access . '/profile.png';
-        $this->assertSame('', block_exaport_pdf_image_data_url($url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
         $DB->insert_record('block_exaportviewblock', ['viewid' => $f->viewid, 'type' => 'personal_information']);
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($url));
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
         $DB->delete_records('block_exaportviewblock', ['viewid' => $f->viewid, 'type' => 'personal_information']);
-        $this->assertSame('', block_exaport_pdf_image_data_url($url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
     }
 
     public function test_legacy_item_images_and_custom_icons_require_collection_inclusion(): void {
@@ -282,12 +419,12 @@ final class pdf_file_access_test extends \advanced_testcase {
             ], $f->file);
             $url = $CFG->wwwroot . '/pluginfile.php/' . $f->context->id . '/block_exaport/' . $area .
                 '/view/' . $f->access . '/itemid/' . $f->itemid . '/legacy.png';
-            $this->assertNotEmpty(block_exaport_pdf_image_data_url($url));
+            $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
             $urls[] = $url;
         }
         $DB->delete_records('block_exaportviewblock', ['viewid' => $f->viewid]);
         foreach ($urls as $url) {
-            $this->assertSame('', block_exaport_pdf_image_data_url($url));
+            $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
         }
     }
 
@@ -305,8 +442,8 @@ final class pdf_file_access_test extends \advanced_testcase {
         ]);
         $url = $CFG->wwwroot . '/pluginfile.php/' . $f->context->id . '/block_exaport/item_content_linked/view/' .
             $f->access . '/itemid/' . $f->itemid . '/blockid/' . $block->id . '/' . $file->get_id() . '/linked.png';
-        $this->assertNotEmpty(block_exaport_pdf_image_data_url($url));
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
         $DB->set_field('block_exaportresume', 'cover', '<p>Image removed</p>', ['id' => $resumeid]);
-        $this->assertSame('', block_exaport_pdf_image_data_url($url));
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
     }
 }

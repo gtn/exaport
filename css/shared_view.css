@@ -180,73 +180,32 @@
     list-style: none;
 }
 
-#exaport .view-group {
-    margin-bottom: 5px;
+.exaport-collection-pdf-scroll {
+    overflow-x: auto;
+    container-type: inline-size;
 }
 
-#exaport .view-group .view-group-content {
-    display: none;
+.exaport-collection-pdf-paper {
+    box-sizing: border-box;
+    width: var(--exaport-pdf-paper-width);
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    background: white;
+    color: #111;
 }
 
-#exaport .view-group-open .view-group-content {
-    display: block;
-    margin-bottom: 25px;
+/* Fit desktop previews without reflowing the sheet or shrinking mobile text too far. */
+@supports (zoom: calc(1px / 1px)) {
+    .exaport-collection-pdf-paper {
+        zoom: clamp(0.65, calc(100cqw / var(--exaport-pdf-paper-width)), 1);
+    }
 }
 
-#exaport .view-group-header {
-    text-align: left;
-    padding: 5px;
-    padding-left: 25px;
-    cursor: pointer;
-    background: url('../pix/group_closed.png') no-repeat 10px;
+.exaport-collection-pdf-paper .exaport-collection-pdf-table {
+    table-layout: fixed;
+    border-collapse: collapse;
 }
 
-#exaport .view-group-open .view-group-header {
-    background: url('../pix/group_open.png') no-repeat 10px;
+.exaport-collection-pdf-paper img {
+    max-width: 100%;
 }
-
-#exaport .view-group-pic img {
-    vertical-align: middle;
-}
-
-#exaport .view-group-title {
-    padding-left: 30px;
-    background: url('../pix/group_closed.png') no-repeat 15px 5px;
-}
-
-#exaport .view-group-open .view-group-title {
-    background-image: url('../pix/group_open.png');
-}
-
-#pdfDownloader {
-    border-top: 1px solid #dee2e6;
-}
-
-#pdfDownloader #fitem_id_fontuploader_toggler .felement {
-    padding-left: 25px;
-    cursor: pointer;
-    background: url('../pix/group_closed.png') no-repeat 10px;
-}
-
-#pdfDownloader #fitem_id_fontuploader_toggler .felement[data-shown="1"] {
-    background: url('../pix/group_open.png') no-repeat 10px;
-}
-
-#pdfDownloader .uploadFont-container {
-    display: none;
-}
-
-#pdfDownloader fieldset {
-    border-bottom: none;
-}
-
-#pdfDownloader #fitem_id_fontuploader_description {
-    margin-bottom: 0;
-}
-
-#pdfDownloader #fitem_id_fontuploader_description .alert {
-    margin-top: 0;
-    margin-bottom: 0;
-    padding: 0;
-}
-

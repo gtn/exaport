@@ -14,28 +14,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 // (c) 2023 GTN - Global Training Network GmbH <office@gtn-solutions.com>.
 
-jQueryExaport(function ($) {
-
-  $('.view-group-header').on('click', function () {
-    $(this).parents('.view-group').toggleClass('view-group-open');
-  });
-
-  // font uploader show
-  $('#fitem_id_fontuploader_toggler .felement').on('click', function () {
-    var shown = $(this).attr('data-shown');
-    var uploaderContainer = $('.uploadFont-container');
-    if (shown && shown != '0') {
-      $(this).attr('data-shown', 0);
-      uploaderContainer.hide();
-    } else {
-      $(this).attr('data-shown', 1);
-      uploaderContainer.show();
+// Clicking the Page card opens it. Attachments and other links keep their own targets.
+document.addEventListener('click', event => {
+    const card = event.target.closest('#view .view-item');
+    if (card && !event.target.closest('a, button, video, audio')) {
+        card.querySelector('.view-item-link a')?.click();
     }
-  });
-
-  // show "upload custom" font form part
-  $('.customfont-button').on('click', function () {
-    $(this).parents('.view-group').toggleClass('view-group-open');
-  });
-
 });

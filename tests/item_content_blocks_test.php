@@ -362,6 +362,8 @@ final class item_content_blocks_test extends \advanced_testcase {
         $pdf = $renderable->render_for_pdf($OUTPUT, $data);
         $this->assertStringContainsString('<video controls', $html);
         $this->assertStringContainsString('First', $pdf);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $pdf);
+        $this->assertStringNotContainsString('public-token/itemid/' . $itemid . '/blockid/' . $fileid . '/movie.webm', $pdf);
         $this->assertStringContainsString('https://example.com/path?a=1&amp;b=2', $pdf);
         $this->assertStringContainsString('photo.png', $pdf);
         $this->assertStringNotContainsString('<img src=x onerror=', $html);

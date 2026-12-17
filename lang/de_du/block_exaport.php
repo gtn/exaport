@@ -133,10 +133,6 @@ $string['sharedArtefacts'] = 'Seiten, die über Kategorien mit dir geteilt wurde
 $string['shareditems_category'] = 'Gruppen-Portfolios, die mit dir geteilt wurden';
 $string['i_shared'] = '{$a->sendername} hat die Sammelmappe {$a->title} mit dir geteilt';
 $string['i_updated'] = '{$a->sendername} hat Änderungen an der Sammelmappe {$a->title} vorgenommen, welche mit dir geteilt ist.';
-$string['pdf_settings_description'] = 'Wenn du spezielle oder ungewöhnliche Schriftzeichen verwendest, kann es zu Problemen mit dem generierten PDF kommen. Du kannst daher versuchen, unterschiedliche Schriftarteinstellungen zu verwenden.<br>
-			Deine PDF-Einstellungen werden für diese Sammelmappe gespeichert.<br>Wenn deine Sammelmappe mit anderen Nutzer/innen geteilt wird, sehen diese das PDF mit deinen Einstellungen.<br>
-			Nicht-standardisierte Schriftarten können einige Optionen wie Fett, Kursiv usw. verlieren.';
-$string['pdf_customfont_help'] = 'Du kannst deine eigene .ttf-Datei hochladen. Wir werden versuchen, sie für die PDF-Erstellung zu verwenden.';
 $string['settings_layout_settings_description'] = 'Hier kannst du einige Layout-Optionen der Sammelmappe ändern oder eigene nutzerdefinierte CSS-Regeln verwenden, um die Sammelmappe nach deinen Wünschen zu gestalten.<br>Diese Einstellungen werden als Standardeinstellungen <strong>für alle Sammelmappen</strong> verwendet.';
 $string['layout_settings_description'] = 'Hier kannst du einige Layout-Optionen der Sammelmappe ändern oder eigene nutzerdefinierte CSS-Regeln verwenden, um die Sammelmappe nach deinen Wünschen zu gestalten.';
 $string['layout_settings_custom_css_description'] = 'Hier kannst du eigene nutzerdefinierte CSS-Regeln verwenden.';

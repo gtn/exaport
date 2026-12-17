@@ -19,7 +19,7 @@ namespace block_exaport;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Existing view layout IDs, grouped by column count, with their thumbnail names.
+ * Existing view layouts, grouped by column count, with their proportional widths.
  *
  * @package block_exaport
  * @copyright 2026 GTN - Global Training Network GmbH
@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class view_layout {
     /**
-     * Layout IDs and thumbnail names, grouped by column count.
+     * Layout IDs and width ratios, grouped by column count. The ratios are also used as thumbnail names.
      *
      * @var array
      */
@@ -52,5 +52,15 @@ final class view_layout {
             }
         }
         throw new \invalid_parameter_exception('Unknown view layout.');
+    }
+
+    /**
+     * Return the relative widths of the columns in a supported layout.
+     *
+     * @param int $layout Layout ID
+     * @return int[] Width weights in Collection reading order.
+     */
+    public static function column_weights(int $layout): array {
+        return array_map('intval', explode('-', self::GROUPS[self::columns($layout)][$layout]));
     }
 }

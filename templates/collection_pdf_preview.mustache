@@ -1,0 +1,22 @@
+{{!
+    This file is part of Moodle - https://moodle.org/.
+    Licensed under the GNU GPL v3 or later.
+}}
+<div class="exaport-collection-pdf-preview mx-auto" style="max-width: {{paper.width}};">
+    <div class="d-flex flex-wrap justify-content-between gap-2 my-3">
+        <a class="btn btn-secondary" href="{{collectionurl}}">{{#str}} collection_pdf_back, block_exaport {{/str}}</a>
+        <a class="btn btn-primary" href="{{downloadurl}}">{{#str}} download_pdf, block_exaport {{/str}}</a>
+    </div>
+    {{#settingsform}}
+        <details class="border rounded p-3 mb-3">
+            <summary>{{#str}} pdf_settings, block_exaport {{/str}}</summary>
+            <p class="mt-2">{{#str}} collection_pdf_settings_notice, block_exaport {{/str}}</p>
+            {{{settingsform}}}
+        </details>
+    {{/settingsform}}
+    <div class="exaport-collection-pdf-scroll border rounded mb-4">
+        <article class="exaport-collection-pdf-paper" style="{{paper.style}}">
+            {{{documenthtml}}}
+        </article>
+    </div>
+</div>

@@ -2632,20 +2632,32 @@ return [
         'To view this video please use the direct link: {$a->link}',
     ],
     'download_pdf' => [
-        'Download as Pdf',
-        'Download as Pdf',
+        'PDF herunterladen',
+        'Download PDF',
+    ],
+    'collection_pdf_preview' => [
+        'PDF-Vorschau',
+        'Preview PDF',
+    ],
+    'collection_pdf_update_preview' => [
+        'Vorschau aktualisieren',
+        'Update preview',
+    ],
+    'collection_pdf_back' => [
+        'Zurück zur Sammelmappe',
+        'Back to Collection',
+    ],
+    'collection_pdf_media' => [
+        'Medium öffnen',
+        'Open media',
     ],
     'pdf_settings' => [
         'PDF-Einstellungen',
-        'Pdf settings',
+        'PDF settings',
     ],
-    'pdf_settings_description' => [
-        'Wenn Sie spezielle oder ungewöhnliche Schriftzeichen verwenden, kann es zu Problemen mit dem generierten PDF kommen. Sie können daher versuchen, unterschiedliche Schriftarteinstellungen zu verwenden.<br>
-			Ihre PDF-Einstellungen werden für diese Sammelmappe gespeichert.<br>Wenn Ihre Sammelmappe mit anderen Nutzer/innen geteilt wird, sehen diese das PDF mit Ihren Einstellungen.<br>
-			Nicht-standardisierte Schriftarten können einige Optionen wie Fett, Kursiv usw. verlieren.',
-        'If you use some special or uncommon language characters the generated pdf can have problems. So, you can try to use different font settings<br>
-            Your PDF settings will be saved for this collection.<br>So, if your collection is shared with other users - they will see the pdf with your settings.<br>
-            Non-standard fonts can have some lost options like bold, italic, e.t.c.',
+    'collection_pdf_settings_notice' => [
+        'Beim Aktualisieren der Vorschau werden die PDF-Einstellungen für alle gespeichert, die diese Sammelmappe öffnen können.',
+        'Updating the preview saves these PDF settings for everyone who can open this Collection.',
     ],
     'pdf_settings_fontfamily' => [
         'Schriftfamilie',
@@ -2675,14 +2687,6 @@ return [
         'Telefonnummer',
         'user phone',
     ],
-    'pdf_customfont' => [
-        'Nutzerdefinierte Schriftart hochladen',
-        'Upload custom font',
-    ],
-    'pdf_settings_uploadfont' => [
-        'Eigene Schriftart hochladen',
-        'Upload self font',
-    ],
     'pdf_settings_pagesize' => [
         'Seitengröße',
         'Page size',
@@ -2698,18 +2702,6 @@ return [
     'pdf_settings_pageorient.landscape' => [
         'Querformat',
         'Landscape',
-    ],
-    'pdf_customfont_help' => [
-        'Sie können Ihre eigene .ttf-Datei hochladen. Wir werden versuchen, sie für die PDF-Erstellung zu verwenden.',
-        'Your can upload own .ttf file. We will try to use it for PDF generation.',
-    ],
-    'pdf_settings_fontfamily_fixedgroup' => [
-        'Vordefinierte Schriften',
-        'Predefined fonts',
-    ],
-    'pdf_settings_fontfamily_customgroup' => [
-        'Nutzerdefinierte hochgeladene Schriftarten',
-        'Custom uploaded fonts',
     ],
     'settings_layout_settings_heading' => [
         'Layout-Einstellungen',

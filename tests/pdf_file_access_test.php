@@ -230,6 +230,56 @@ final class pdf_file_access_test extends \advanced_testcase {
         $this->assertStringContainsString('Portfolio photo', $content);
     }
 
+    /** @return array Share channel, Moodle slash arguments and whether attachments should be clickable. */
+    public static function attachment_links(): array {
+        return [
+            'internal' => ['users', true, true],
+            'internal without slash arguments' => ['users', false, true],
+            'internal via Category' => ['category_groups', true, true],
+            'public' => ['public', true, false],
+            'public via Category' => ['category_public', false, false],
+            'email' => ['email', true, false],
+        ];
+    }
+
+    /** @dataProvider attachment_links */
+    #[DataProvider('attachment_links')]
+    public function test_pdf_only_links_internal_attachments(string $channel, bool $slasharguments, bool $clickable): void {
+        global $CFG, $DB, $OUTPUT;
+        $f = $this->fixture($channel, 'item_content_file', $slasharguments);
+        $name = 'Übung #1 + Bericht.pdf';
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $f->context->id, 'component' => 'block_exaport', 'filearea' => 'item_content_file',
+            'itemid' => $f->block->id, 'filepath' => '/nested/', 'filename' => $name,
+        ], 'Document');
+        $content = new \block_exaport\output\item_content_blocks(
+            [$f->block], null, $f->owner->id, false, false, 'view/' . $f->access
+        );
+        $pdf = new collection_pdf(collection_pdf_settings::normalise([]), $f->access);
+        $block = $content->render_for_pdf($OUTPUT, attachmentlink: $pdf->attachment_link(...));
+        // A pasted URL to a different file in the same Collection must stay unlinked.
+        $block .= \html_writer::link($f->url, 'Pasted file');
+        $html = implode('', $pdf->prepare('Cover', '', [[$block]], [100], $f->owner));
+        $this->assertStringContainsString(s($name), $html);
+        $this->assertStringNotContainsString('contenthash', $html);
+        if (!$clickable) {
+            $this->assertStringNotContainsString('pluginfile.php', $html);
+            $this->assertStringNotContainsString($f->access, $html);
+            return;
+        }
+
+        $args = ['view', 'id', $f->owner->id . '-' . $f->viewid, 'itemid', $f->itemid,
+            'blockid', $f->block->id, 'nested', $name];
+        $path = '/' . $f->context->id . '/block_exaport/item_content_file/' . implode('/', $args);
+        $url = \moodle_url::make_file_url($CFG->wwwroot . '/pluginfile.php', $path, true);
+        $this->assertSame(1, substr_count($html, 'href='));
+        $this->assertStringContainsString('href="' . $url->out() . '"', $html);
+        $resolved = block_exaport_get_authorized_file($f->context, 'item_content_file', $args);
+        $this->assertEquals($file->get_id(), $resolved->get_id());
+        $DB->delete_records('block_exaportviewblock', ['viewid' => $f->viewid]);
+        $this->assertFalse(block_exaport_get_authorized_file($f->context, 'item_content_file', $args));
+    }
+
     public function test_thin_image_does_not_prevent_the_other_content_from_rendering(): void {
         $fixture = $this->fixture('public');
         $image = imagecreatetruecolor(4000, 1);

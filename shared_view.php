@@ -166,7 +166,7 @@ foreach ($blocks as $block) {
                 $content = new \block_exaport\output\item_content_blocks(
                     $structuredblocks, null, (int)$item->userid, false, false, 'view/' . $access
                 );
-                $blockcontent .= $pdf ? $content->render_for_pdf($OUTPUT)
+                $blockcontent .= $pdf ? $content->render_for_pdf($OUTPUT, attachmentlink: $pdf->attachment_link(...))
                     : $OUTPUT->render_from_template('block_exaport/item_content_blocks', $content->export_for_template($OUTPUT));
             }
             if (!$pdf) {

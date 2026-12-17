@@ -248,9 +248,10 @@ class item_content_blocks implements renderable, templatable {
      *
      * @param \renderer_base|\core\output\renderer_base $output Moodle renderer.
      * @param array|null $data Previously exported template data, when available.
+     * @param callable|null $attachmentlink Format a generated file URL and filename for this Collection.
      * @return string Safe HTML.
      */
-    public function render_for_pdf($output, ?array $data = null): string {
+    public function render_for_pdf($output, ?array $data = null, ?callable $attachmentlink = null): string {
         $data = $data ?? $this->export_for_template($output);
         $html = '';
         foreach ($data['blocks'] as $block) {
@@ -277,8 +278,8 @@ class item_content_blocks implements renderable, templatable {
                         'class' => 'exaport-item-content-thumbnail',
                     ]));
                 } else {
-                    $html .= \html_writer::div(s($file['name']) .
-                        ' (' . s($file['size']) . ')', 'exaport-item-content-file');
+                    $name = $attachmentlink ? $attachmentlink($file['url'], $file['name']) : s($file['name']);
+                    $html .= \html_writer::div($name . ' (' . s($file['size']) . ')', 'exaport-item-content-file');
                 }
             }
             $html .= \html_writer::end_tag($tag);

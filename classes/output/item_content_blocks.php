@@ -262,7 +262,7 @@ class item_content_blocks implements renderable, templatable {
             $tag = $photo ? 'figure' : 'div';
             $html .= \html_writer::start_tag($tag, ['class' => 'exaport-item-content-pdf']);
             if ($block['title'] !== '') {
-                $html .= \html_writer::div(\html_writer::tag('strong', s($block['title'])));
+                $html .= \html_writer::tag('h4', s($block['title']));
             }
             if ($block['content'] !== '') {
                 $html .= \html_writer::div($block['content']);

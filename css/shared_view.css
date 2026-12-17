@@ -1,23 +1,38 @@
+#exaport #view {
+    --exaport-accent: var(--bs-primary, var(--primary, #0f6cbf));
+    container-type: inline-size;
+}
+
+#exaport #view .table_layout {
+    display: grid;
+    grid-template-columns: var(--exaport-columns);
+    gap: 1.5rem;
+}
+
+@container (max-width: 46rem) {
+    #exaport #view .table_layout {
+        grid-template-columns: 1fr;
+    }
+
+    #exaport #view .view-column:empty {
+        display: none;
+    }
+}
+
 #exaport #view .view-column {
-    padding-left: 10px;
+    min-width: 0;
+    hyphens: auto;
+    overflow-wrap: anywhere;
 }
 
-#exaport #view .view-column-1 {
-    padding-left: 0;
-}
-
-#exaport #view .view-personal-information {
-    border: 1px solid #ddd;
-    padding: 4px 8px;
-    margin-bottom: 10px;
-    overflow: hidden;
-}
-
+#exaport #view .view-item,
+#exaport #view .view-personal-information,
 #exaport #view .view-cv-information {
-    border: 1px solid #ddd;
-    padding: 4px 8px;
-    margin-bottom: 10px;
-    overflow: hidden;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, .5rem);
+    padding: 1rem;
+    margin-bottom: 1rem;
+    overflow: auto;
 }
 
 #exaport #view .view-cv-information .edu_qualdescription,
@@ -27,153 +42,95 @@
     display: block;
 }
 
+#exaport #view .header,
+#exaport #view .view-item-header {
+    font-size: 1.125em;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+#exaport #view .header:not(:empty) {
+    margin-bottom: .75rem;
+}
+
 #exaport #view .view-header {
-    padding: 14px 8px 3px 8px;
-    margin: 0 0 10px 0;
+    font-size: 1.25rem;
+    border-inline-start: .2rem solid var(--exaport-accent);
+    padding-inline-start: .65rem;
 }
 
 #exaport #view .view-text {
-    border: 1px solid #ddd;
-    padding: 4px 8px;
-    margin-bottom: 10px;
+    margin-bottom: 1rem;
+    overflow: auto;
 }
 
 #exaport #view .view-item {
-    border: 1px solid #ddd;
-    padding: 4px 8px;
-    margin-bottom: 10px;
-    display: block;
     cursor: pointer;
-    overflow: hidden;
-    color: #000;
-    text-decoration: none;
 }
 
-#exaport #view .view-item:hover {
-    background: #eee;
-}
-
-#exaport #view .view-item-header {
-    background: url(../pix/bookmarksnotes.png) 0 2px no-repeat;
-    padding-left: 20px;
-    display: block;
-}
-
-#exaport #view .view-item-type-file .view-item-header {
-    background-image: url(../pix/bookmarksfiles.png);
-}
-
-#exaport #view .view-item-type-link .view-item-header {
-    background-image: url(../pix/bookmarkslinks.png);
+#exaport #view .view-item:hover,
+#exaport #view .view-item:focus-within {
+    border-color: var(--exaport-accent);
 }
 
 #exaport #view .view-item-text {
-    padding: 4px 0 0 0;
-    display: block;
+    margin-top: .75rem;
 }
 
-#exaport #view .view-item-link {
-    display: block;
-    padding: 4px 8px;
-    text-align: right;
-    font-size: 12px;
-    clear: both;
-}
-
-#exaport #view .view-item:hover .view-item-link {
+#exaport #view .view-item:hover .view-item-link a {
     text-decoration: underline;
 }
 
-#exaport #view .view-item-image {
-    float: right;
-    position: relative;
+/* The Page already provides the frame for its embedded content. */
+#exaport #view .exaport-item-content-section {
+    margin-top: .75rem;
+    padding: 0;
+    border: 0;
 }
 
-#exaport #view .view-item-image img {
-    max-width: 100px;
-    max-height: 100px;
+/* Remove the shared template's Bootstrap separators at the edges of a Page. */
+#exaport #view .exaport-item-content-rows {
+    border-top: 0 !important;
 }
 
-#exaport #view .view-item-image img.s75 {
-    max-width: 75px;
-    max-height: 75px;
+#exaport #view .exaport-item-content-row:first-child {
+    padding-top: 0 !important;
 }
 
-#exaport #view .view-item-image img.s50 {
-    max-width: 50px;
-    max-height: 50px;
+#exaport #view .exaport-item-content-row:last-child {
+    padding-bottom: 0 !important;
+    border-bottom: 0 !important;
 }
 
-#exaport #view .view-item-image img.s40 {
-    max-width: 40px;
-    max-height: 40px;
+#exaport #view .exaport-item-content-preview > :last-child {
+    margin-bottom: 0;
 }
 
-#exaport #view .view-item-image img.s35 {
-    max-width: 35px;
-    max-height: 35px;
+#exaport #view .exaport-item-content-icon {
+    display: none;
 }
 
-#exaport #view .view-item-image img.s30 {
-    max-width: 30px;
-    max-height: 30px;
+#exaport #view .exaport-item-content-row .gap-2,
+#exaport #view .exaport-item-content-files {
+    gap: .5rem;
 }
 
-/* layouts */
-#exaport .table_layout {
-    width: 100%;
+#exaport #view .exaport-item-content-file,
+#exaport #view .exaport-item-content-row > .flex-grow-1 {
+    min-width: 0;
+    max-width: 100%;
 }
 
-#exaport .table_layout td {
-    vertical-align: top;
+#exaport #view .exaport-item-content-thumbnail {
+    width: auto;
+    height: auto;
+    max-height: 20rem;
+    object-fit: contain;
+    border-radius: var(--bs-border-radius, .5rem);
 }
 
-#exaport .layout1 td {
-    width: 100%;
-}
-
-#exaport .layout2 td {
-    width: 50%;
-}
-
-#exaport .layout3 .td1 {
-    width: 67%;
-}
-
-#exaport .layout4 .td1 {
-    width: 33%;
-}
-
-#exaport .layout5 td {
-    width: 33%;
-}
-
-#exaport .layout6 .td1, #exaport .layout6 .td3 {
-    width: 25%;
-}
-
-#exaport .layout7 .td1, #exaport .layout7 .td3 {
-    width: 15%;
-}
-
-#exaport .layout8 td {
-    width: 25%;
-}
-
-#exaport .layout9 .td1, #exaport .layout9 .td4 {
-    width: 20%;
-}
-
-#exaport .layout9 .td2, #exaport .layout9 .td3 {
-    width: 30%;
-}
-
-#exaport .layout10 td {
-    width: 20%;
-}
-
-#exaport #view .view-text {
-    overflow: hidden;
+#exaport #view :is(img, video, audio, iframe) {
+    max-width: 100%;
 }
 
 #exaport .resume_attachments li {
@@ -204,6 +161,35 @@
 .exaport-collection-pdf-paper .exaport-collection-pdf-table {
     table-layout: fixed;
     border-collapse: collapse;
+}
+
+/* The layout table is just a grid. Leave tables in the actual content alone. */
+.exaport-collection-pdf-paper .exaport-collection-pdf-table,
+.exaport-collection-pdf-table > tbody > tr > td {
+    border: 0;
+    padding: 0;
+}
+
+.exaport-collection-pdf-paper :is(h1, h2, h3, h4, h5, h6) {
+    font-family: inherit;
+    line-height: inherit;
+    margin: 1em 0 .4em;
+}
+
+.exaport-collection-pdf-paper h1,
+.exaport-collection-pdf-table > tbody > tr > td > :first-child {
+    margin-top: 0;
+}
+
+.exaport-collection-pdf-paper > hr {
+    border: 0;
+    border-top: 1px solid #cbd5e1;
+    margin: .75em 0 1.75em;
+    opacity: 1;
+}
+
+.exaport-collection-pdf-paper p {
+    margin: 0 0 .5em;
 }
 
 .exaport-collection-pdf-paper img {

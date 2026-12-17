@@ -60,6 +60,7 @@ try {
     $weights = view_layout::column_weights($view->layout);
 }
 
+$collectiontitle = format_string($view->name, true, ['context' => $context]);
 $pdf = null;
 if ($preview || $download) {
     $PAGE->set_cacheable(false);
@@ -87,8 +88,11 @@ if ($preview || $download) {
         echo block_exaport_wrapperdivstart();
     }
     echo block_exaport_get_view_layout_style_from_settings($view, 'shared_view');
-    echo html_writer::div(html_writer::link($previewurl, get_string('collection_pdf_preview', 'block_exaport'),
-        ['class' => 'btn btn-secondary']), 'd-flex justify-content-end mb-3');
+    $previewlink = html_writer::link($previewurl,
+        $OUTPUT->pix_icon('t/preview', '') . get_string('collection_pdf_preview', 'block_exaport'),
+        ['class' => 'btn btn-secondary']);
+    echo html_writer::div(html_writer::tag('h2', $collectiontitle, ['class' => 'mb-0 text-break']) . $previewlink,
+        'd-flex align-items-center justify-content-between flex-wrap gap-2 my-4');
 }
 
 // Keep empty columns in their original positions, including when a borrowed Page is no longer shared.
@@ -148,8 +152,16 @@ foreach ($blocks as $block) {
     switch ($block->type) {
         case 'item':
             $title = format_string($item->name, true, ['context' => $context]);
-            $blockcontent = $pdf ? html_writer::tag('h3', $title)
-                : html_writer::div($title, 'view-item-header', ['title' => $item->type]);
+            if ($pdf) {
+                $blockcontent = html_writer::tag('h3', $title);
+            } else {
+                $itemurl = new moodle_url('/blocks/exaport/shared_item.php', [
+                    'access' => 'view/' . $access,
+                    'itemid' => (int)$item->id,
+                ]);
+                $link = html_writer::link($itemurl, trim($title) === '' ? block_exaport_get_string('show') : $title);
+                $blockcontent = html_writer::div($link, 'view-item-header view-item-link', ['title' => $item->type]);
+            }
             $intro = process_media_url($item->intro ?? '', $block->width ?: 320, $block->height ?: 240);
             $intro = file_rewrite_pluginfile_urls($intro, 'pluginfile.php', context_user::instance($item->userid)->id,
                 'block_exaport', 'item_content', 'view/' . $access . '/itemid/' . $item->id);
@@ -158,7 +170,9 @@ foreach ($blocks as $block) {
             // would be rendered as-is on this (potentially public/shared) view. Always run
             // the normal cleaning pass.
             $intro = format_text($intro, FORMAT_HTML);
-            $blockcontent .= html_writer::div($intro, 'view-item-text');
+            if (trim($intro) !== '') {
+                $blockcontent .= html_writer::div($intro, 'view-item-text');
+            }
 
             // Structured blocks coexist with unrelated parent metadata.
             $structuredblocks = block_exaport_get_item_content_blocks((int)$item->id);
@@ -167,19 +181,15 @@ foreach ($blocks as $block) {
                     $structuredblocks, null, (int)$item->userid, false, false, 'view/' . $access
                 );
                 $blockcontent .= $pdf ? $content->render_for_pdf($OUTPUT, attachmentlink: $pdf->attachment_link(...))
-                    : $OUTPUT->render_from_template('block_exaport/item_content_blocks', $content->export_for_template($OUTPUT));
+                    : $OUTPUT->render_from_template('block_exaport/item_content_blocks',
+                        ['embedded' => true] + $content->export_for_template($OUTPUT));
             }
             if (!$pdf) {
                 if ($compbadge = block_exaport_get_item_comp_footer_badge($item)) {
                     $blockcontent .= html_writer::div($compbadge, 'view-item-competences');
                 }
-                $itemurl = new moodle_url('/blocks/exaport/shared_item.php', [
-                    'access' => 'view/' . $access,
-                    'itemid' => (int)$item->id,
-                ]);
-                $blockcontent .= html_writer::div(html_writer::link($itemurl, block_exaport_get_string('show')), 'view-item-link');
+                $blockcontent = html_writer::div($blockcontent, 'view-item view-item-type-' . $item->type);
             }
-            $blockcontent = html_writer::div($blockcontent, 'view-item view-item-type-' . $item->type);
             break;
         case 'personal_information':
             $info = '';
@@ -597,17 +607,19 @@ foreach ($blocks as $block) {
             break;
         default:
             // Text.
-            $blockcontent = $heading($block->block_title ?? '') . html_writer::div($block->text ?? '', 'view-text');
+            $blockcontent = $heading($block->block_title ?? '');
+            if (trim($block->text ?? '') !== '') {
+                $blockcontent .= html_writer::div($block->text, 'view-text');
+            }
     }
     $columns[$block->positionx][] = $blockcontent;
 }
 
 if ($pdf) {
-    $title = format_string($view->name, true, ['context' => $context]);
     $description = format_text($view->description ?? '', FORMAT_HTML, ['context' => $context]);
-    $document = $pdf->prepare($title, $description, array_values($columns), $weights, $user);
+    $document = $pdf->prepare($collectiontitle, $description, array_values($columns), $weights, $user);
     if ($download) {
-        $pdf->download($title, $document);
+        $pdf->download($collectiontitle, $document);
     }
 
     $previewtitle = get_string('collection_pdf_preview', 'block_exaport');
@@ -625,10 +637,13 @@ if ($pdf) {
 } else {
     $cells = '';
     foreach ($columns as $index => $blocks) {
-        $cells .= html_writer::tag('td', implode('', $blocks), ['class' => 'view-column td' . $index]);
+        $cells .= html_writer::div(implode('', $blocks), 'view-column td' . $index);
     }
-    $table = html_writer::tag('table', html_writer::tag('tr', $cells), ['class' => 'table_layout layout' . $view->layout]);
-    echo html_writer::div($table, '', ['id' => 'view']);
+    // Share the print layout's column proportions, allowing narrow screens to stack the columns.
+    $grid = html_writer::div($cells, 'table_layout layout' . $view->layout, [
+        'style' => '--exaport-columns: ' . implode('fr ', $weights) . 'fr',
+    ]);
+    echo html_writer::div($grid, '', ['id' => 'view']);
     echo block_exaport_wrapperdivend();
 }
 echo $OUTPUT->footer();

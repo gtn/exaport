@@ -33,6 +33,16 @@ final class collection_pdf {
         'audio', 'button', 'canvas', 'form', 'input', 'link', 'meta', 'object', 'script', 'select', 'style', 'svg', 'textarea',
     ];
 
+    /** Heading size relative to the selected body font (points) and ink colour for both print renderers. */
+    private const HEADINGS = [
+        'h1' => [9, '#172b43'],
+        'h2' => [4, '#126475'],
+        'h3' => [2, '#172b43'],
+        'h4' => [0, '#475569'],
+        'h5' => [-1, '#475569'],
+        'h6' => [-2, '#475569'],
+    ];
+
     /** Leave room for the reflection or caption near a photo. */
     private const MAX_IMAGE_HEIGHT_FRACTION = 0.42;
 
@@ -65,6 +75,15 @@ final class collection_pdf {
         $this->pdf->SetAutoPageBreak(true, 16);
         $this->pdf->SetFont($settings['fontfamily'], '', $settings['fontsize']);
         $this->pdf->setFooterFont([$settings['fontfamily'], '', 8]);
+        $this->pdf->setFooterData([71, 85, 105], [203, 213, 225]);
+        // TCPDF expresses space before and after each tag in multiples of the line height.
+        $this->pdf->setHtmlVSpace([
+            'h1' => [['n' => 0], ['n' => 0.2]],
+            'h2' => [['n' => 0.8], ['n' => 0.5]],
+            'h3' => [['n' => 0.6], ['n' => 0.25]],
+            'h4' => [['n' => 0.5], ['n' => 0.2]],
+            'p' => [['n' => 0], ['n' => 0.5]],
+        ]);
     }
 
     /**
@@ -116,7 +135,7 @@ final class collection_pdf {
         $pagewidth = $this->pdf->getPageWidth() - $margins['left'] - $margins['right'];
         $cover = html_writer::tag('h1', $title) . $this->metadata($owner) . $description;
 
-        $document = [$this->prepare_html($cover, $pagewidth)];
+        $document = [$this->prepare_html($cover, $pagewidth) . html_writer::empty_tag('hr', ['style' => 'color: #cbd5e1'])];
 
         // Keep individual blocks for single-column page breaks. Multiple columns flow in parallel in one table.
         $contentwidth = $pagewidth - (count($columns) - 1) * self::COLUMN_GAP;
@@ -144,7 +163,7 @@ final class collection_pdf {
         $gap = html_writer::tag('td', '', ['style' => 'width: ' . self::mm(self::COLUMN_GAP)]);
         $row = html_writer::tag('tr', implode($gap, $cells));
         $document[] = html_writer::tag('table', $row, [
-            'class' => 'exaport-collection-pdf-table',
+            'class' => 'exaport-collection-pdf-table table-reboot',
             'style' => 'width: ' . self::mm($pagewidth),
             'cellpadding' => 0,
             'cellspacing' => 0,
@@ -344,10 +363,10 @@ final class collection_pdf {
                     $attributes[$name] = $span;
                 }
             }
-        } else if (preg_match('/^h([1-6])$/', $tag, $heading)) {
-            // Match TCPDF's heading sizes in the browser, independent of the Moodle theme.
-            $size = $this->settings['fontsize'] + (4 - (int)$heading[1]) * 2;
-            $attributes['style'] = 'font-size: ' . $size . 'pt; font-weight: bold';
+        } else if (isset(self::HEADINGS[$tag])) {
+            [$offset, $colour] = self::HEADINGS[$tag];
+            $size = $this->settings['fontsize'] + $offset;
+            $attributes['style'] = "font-size: {$size}pt; font-weight: bold; color: {$colour}";
         }
         return in_array($tag, self::TEXT_TAGS, true) ? html_writer::tag($tag, $content, $attributes) : $content;
     }

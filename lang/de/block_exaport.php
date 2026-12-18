@@ -1254,6 +1254,7 @@ $string['uploadtour_content_content'] = 'Unter <strong>„Inhalt“</strong> fü
 $string['uploadtour_file_title'] = 'Ein Dokument hochladen';
 $string['uploadtour_file_content'] = 'Wählen Sie <strong>„+“</strong> und anschließend <strong>„Datei“</strong>. Laden Sie Ihr Dokument hoch und wählen Sie <strong>„Übernehmen“</strong>, um zu diesem Formular zurückzukehren. <strong>„Speichern und schließen“</strong> speichert die Seite und ihre Inhalte.';
 
+$string['itemeditorimagesonly'] = 'Laden Sie ein JPEG-, PNG-, GIF- oder WebP-Bild hoch. Verwenden Sie für andere Dateien einen Dateiblock.';
 $string['itemeditorinvalid'] = 'Einige Änderungen an der Seite fehlen oder sind ungültig. Ihre Änderungen wurden nicht gespeichert.';
 $string['itemeditorpendinghint'] = 'Änderungen speichern';
 $string['itemeditorlocked'] = 'Diese Seite kann nicht mehr bearbeitet werden. Ihre noch nicht gespeicherten Änderungen werden unten angezeigt; es wurde jedoch nichts gespeichert.';

@@ -76,6 +76,44 @@ final class item_editor_test extends \advanced_testcase {
             $data->contentblocks, $data->competenceids, (array)$data, false);
     }
 
+    public function test_text_images_respect_upload_and_page_limits_and_can_be_removed(): void {
+        global $CFG, $USER;
+        $this->setUser($this->getDataGenerator()->create_user());
+        $image = $this->upload('my photo.png', file_get_contents($CFG->dirroot . '/pix/moodlelogo.png'), 'image/png');
+        $size = $image->get_filesize();
+        $draft = (int)$image->get_itemid();
+        $url = \moodle_url::make_draftfile_url($draft, '/', $image->get_filename())->out(false);
+        $text = ['id' => 0, 'key' => 'new-text', 'type' => 'text', 'modified' => true,
+            'content_editor' => ['text' => '<p>Photo</p><img src="' . $url . '">', 'format' => FORMAT_HTML, 'itemid' => $draft]];
+        $preview = \block_exaport\output\pending_item_content_blocks::render_row($text, null, SITEID);
+        $this->assertStringContainsString($url, $preview);
+        $data = $this->request(null, ['blocks' => [$text, $this->file_state($this->upload('note.txt', 'x'))], 'removed' => []]);
+        foreach (['maxbytesfile', 'userquotalimit'] as $error) {
+            set_config('block_exaport_max_uploadfile_size', $error === 'maxbytesfile' ? $size - 1 : $size);
+            set_config('block_exaport_userquota', $size);
+            try {
+                $this->validate($data);
+                $this->fail('The image and attachment must fit the upload and quota limits.');
+            } catch (\moodle_exception $exception) {
+                $this->assertSame($error, $exception->errorcode);
+            }
+        }
+
+        // A blocked save must leave the image available for a retry.
+        set_config('block_exaport_userquota', $size + 1);
+        $id = item_editor::commit(0, SITEID, $data, $this->metadata_save(), false);
+        $item = block_exaport_get_editable_item($id);
+        $block = block_exaport_get_item_content_blocks($id)[0];
+        $this->assertStringContainsString('@@PLUGINFILE@@/my%20photo.png', $block->content);
+        $context = \context_user::instance($USER->id);
+        $args = [$context->id, 'block_exaport', 'item_content_text', $block->id, '/', $image->get_filename()];
+        $this->assertSame($image->get_contenthash(), get_file_storage()->get_file(...$args)->get_contenthash());
+        $edit = item_content_edit::prepare(item_content_edit::from_record($block), $item, $block);
+        $edit['content_editor']['text'] = '<p>Photo removed</p>';
+        item_content_edit::save($item, $edit, $block);
+        $this->assertFalse(get_file_storage()->get_file(...$args));
+    }
+
     public function test_one_commit_creates_metadata_and_multiple_content_types(): void {
         global $DB, $USER;
         $upload = $this->upload('document.txt', 'Submitted file bytes');

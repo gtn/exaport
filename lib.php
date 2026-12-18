@@ -39,7 +39,9 @@ function block_exaport_pluginfile($course, $cm, $context, $filearea, $args, $for
         return false;
     }
 
-    $lifetime = in_array($filearea, ['category_icon', 'item_content_linked', 'view', 'view_content'], true) ? 0 : null;
+    $lifetime = in_array($filearea, [
+        'category_icon', 'item_content_linked', 'item_content_text', 'view', 'view_content',
+    ], true) ? 0 : null;
     if (in_array($filearea, [
             'item_content_linked', 'item_content_file', 'item_content_text', 'item_file', 'item_iconfile', 'view_content',
     ], true)) {

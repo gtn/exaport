@@ -32,7 +32,7 @@ class view_helper {
      * files removed from the text and unselected Personal Information files.
      *
      * @param string $html Stored editor text.
-     * @param string $filearea Collection description or block content.
+     * @param string $filearea Collection description or Collection/Page block content.
      * @return array The body and its file references grouped by file path.
      */
     private static function editor_files(string $html, string $filearea): array {
@@ -41,7 +41,7 @@ class view_helper {
             clean_text($html, FORMAT_HTML) . '</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $files = [];
         $attributes = ['img' => 'src'];
-        if ($filearea === 'view_content') {
+        if ($filearea === 'view_content' || $filearea === 'item_content_text') {
             // Older text blocks also support file links and embedded media.
             $attributes += ['a' => 'href', 'audio' => 'src', 'video' => 'src', 'source' => 'src', 'track' => 'src'];
         }
@@ -71,26 +71,41 @@ class view_helper {
     /** Rewrite only local references, using the Collection reader's current grant. */
     public static function format_editor_text(\stdClass $view, string $access, string $html, string $filearea): string {
         if (str_contains($html, '@@PLUGINFILE@@/')) {
-            [$body, $files] = self::editor_files($html, $filearea);
             $context = \context_user::instance($view->userid);
             $access = $access ?: 'id/' . $view->userid . '-' . $view->id;
-            // Never append the sharing grant to external URLs or other author-supplied attributes.
-            foreach ($files as $path => $elements) {
-                $url = \moodle_url::make_pluginfile_url($context->id, 'block_exaport', $filearea, null,
-                    '/' . $access . '/', substr($path, 1));
-                if (str_starts_with($access, 'category/')) {
-                    $url->param('viewid', $view->id);
-                }
-                foreach ($elements as [$element, $attribute]) {
-                    $element->setAttribute($attribute, $url->out(false));
-                }
-            }
-            $html = '';
-            foreach ($body->childNodes as $child) {
-                $html .= $body->ownerDocument->saveHTML($child);
-            }
+            $html = self::rewrite_editor_files($html, $context, $filearea, $access,
+                str_starts_with($access, 'category/') ? $view->id : 0);
         }
         return format_text($html, FORMAT_HTML);
+    }
+
+    /** Rewrite only local file references. Never append a sharing grant to an external URL or arbitrary attribute. */
+    public static function rewrite_editor_files(string $html, \context_user $context, string $filearea,
+            string $access, int $viewid = 0): string {
+        [$body, $files] = self::editor_files($html, $filearea);
+        foreach ($files as $path => $elements) {
+            foreach ($elements as [$element, $attribute]) {
+                $url = \moodle_url::make_pluginfile_url($context->id, 'block_exaport', $filearea, null,
+                    '/' . $access . '/', substr($path, 1));
+                if ($viewid) {
+                    $url->param('viewid', $viewid);
+                }
+                if ($attribute === 'href' && $filearea === 'item_content_text') {
+                    // Preserve download links and document anchors without copying access parameters.
+                    $source = $element->getAttribute($attribute);
+                    $url->set_anchor(parse_url($source, PHP_URL_FRAGMENT));
+                    if (parse_url($source, PHP_URL_QUERY) === 'forcedownload=1') {
+                        $url->param('forcedownload', 1);
+                    }
+                }
+                $element->setAttribute($attribute, $url->out(false));
+            }
+        }
+        $html = '';
+        foreach ($body->childNodes as $child) {
+            $html .= $body->ownerDocument->saveHTML($child);
+        }
+        return $html;
     }
 
     /**

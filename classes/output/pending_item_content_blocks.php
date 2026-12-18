@@ -161,7 +161,10 @@ class pending_item_content_blocks extends item_content_blocks {
             $text = file_rewrite_pluginfile_urls($text, 'draftfile.php', $context->id,
                 'user', 'draft', (int)$editor['itemid']);
         }
-        return format_text($text, $format, ['context' => $context, 'noclean' => false]);
+        // Moodle's display filters mark draft URLs as broken. Keep HTML cleaning on in the owner's pending preview.
+        return format_text($text, $format, [
+            'context' => $context, 'noclean' => false, 'filter' => !str_contains($text, '/draftfile.php'),
+        ]);
     }
 
     /**

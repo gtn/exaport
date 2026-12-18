@@ -66,7 +66,7 @@ final class pdf_file_access_test extends \advanced_testcase {
 
     /** Build an image in a shared Collection's description, text block or one of its Pages. */
     private function fixture(string $channel = 'public', string $area = 'item_content_file', bool $slasharguments = true): \stdClass {
-        global $DB, $CFG;
+        global $DB, $CFG, $OUTPUT;
         $owner = $this->getDataGenerator()->create_user();
         $recipient = $this->getDataGenerator()->create_user();
         $this->setUser($owner);
@@ -130,9 +130,15 @@ final class pdf_file_access_test extends \advanced_testcase {
             'contextid' => $context->id, 'component' => 'block_exaport', 'filearea' => $area,
             'itemid' => $collectionfile ? $viewid : $block->id, 'filepath' => '/nested/', 'filename' => 'image space.png',
         ], $png);
-        if ($collectionfile) {
+        if ($collectionfile || $area === 'item_content_text') {
             $text = '<p>Reflection</p><img src="@@PLUGINFILE@@/nested/image%20space.png" alt="Photo">';
-            if ($area === 'view') {
+            if ($area === 'item_content_text') {
+                $block->content = $text;
+                $block->contentformat = FORMAT_HTML;
+                $content = new \block_exaport\output\item_content_blocks([$block], null, $owner->id, false, false,
+                    'view/' . $access);
+                $html = $content->export_for_template($OUTPUT)['blocks'][0]['content'];
+            } else if ($area === 'view') {
                 $view->description = $text;
                 $DB->set_field('block_exaportview', 'description', $text, ['id' => $viewid]);
                 $html = view_helper::format_description($view, $access);
@@ -144,6 +150,9 @@ final class pdf_file_access_test extends \advanced_testcase {
             }
             $this->assertSame(1, preg_match('~<img [^>]*src="([^"]+)"~', $html, $matches));
             $url = html_entity_decode($matches[1]);
+            if ($channel === 'category_public') {
+                $this->assertSame((int)$viewid, (int)(new \moodle_url($url))->get_param('viewid'));
+            }
         } else {
             $path = '/' . $context->id . '/block_exaport/' . $area . '/view/' . $access .
                 '/itemid/' . $itemid . '/blockid/' . $block->id . '/nested/image space.png';
@@ -437,6 +446,17 @@ final class pdf_file_access_test extends \advanced_testcase {
 
         $DB->set_field('block_exaportviewblock', 'text', '<img src="@@PLUGINFILE@@/handout.pdf">', $conditions);
         $this->assertFalse(block_exaport_get_authorized_file($f->context, 'view_content', $args));
+    }
+
+    public function test_page_text_only_adds_the_share_link_to_local_images(): void {
+        $context = \context_user::instance($this->getDataGenerator()->create_user()->id);
+        $url = 'https://example.org/@@PLUGINFILE@@/test.png';
+        $text = '<img src="' . $url . '"><img src="@@PLUGINFILE@@/photo.png">' .
+            '<a href="@@PLUGINFILE@@/notes.pdf?forcedownload=1#page=3">Notes</a>';
+        $html = view_helper::rewrite_editor_files($text, $context, 'item_content_text', 'view/hash/private/itemid/3/blockid/4');
+        $this->assertStringContainsString('src="' . $url . '"', $html);
+        $this->assertStringContainsString('forcedownload=1#page=3', $html);
+        $this->assertSame(2, substr_count($html, 'private'));
     }
 
     public function test_description_does_not_send_the_grant_to_other_sites_or_the_printed_document(): void {

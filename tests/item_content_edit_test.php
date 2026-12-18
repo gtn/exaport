@@ -213,6 +213,17 @@ final class item_content_edit_test extends \advanced_testcase {
         item_content_edit::normalise($state, null, null);
     }
 
+    public function test_text_editor_rejects_non_image_bytes_even_with_an_image_name(): void {
+        $file = $this->draft('fake.png', 'Not an image');
+        $draft = (int)$file->get_itemid();
+        $url = \moodle_url::make_draftfile_url($draft, '/', $file->get_filename())->out(false);
+        $state = $this->state('text') + ['content_editor' => ['text' => '<img src="' . $url . '">',
+            'format' => FORMAT_HTML, 'itemid' => $draft]];
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('itemeditorimagesonly', 'block_exaport'));
+        item_content_edit::save($this->item(), $state);
+    }
+
     public function test_pasting_another_draft_url_cannot_bypass_editor_attachment_validation(): void {
         global $USER;
         $file = $this->draft('pasted.txt', 'Pasted owned file');

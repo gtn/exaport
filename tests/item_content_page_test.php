@@ -147,7 +147,7 @@ final class item_content_page_test extends \advanced_testcase {
         $data['blockid'] = $block->id;
         $data['title'] = 'Edited through the page';
         if ($type === 'text') {
-            // Inline uploads are disabled, but imported text can already have embedded files.
+            // Keep imported attachments unchanged, even if they would fail validation as new images.
             get_file_storage()->create_file_from_string([
                 'contextid' => \context_user::instance($USER->id)->id, 'component' => 'block_exaport',
                 'filearea' => 'item_content_text', 'itemid' => $block->id, 'filepath' => '/', 'filename' => 'image.png',

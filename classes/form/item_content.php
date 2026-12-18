@@ -30,7 +30,7 @@ class item_content extends dynamic_form {
 
     /** Define fields for the selected content type. */
     protected function definition(): void {
-        global $USER;
+        global $CFG, $USER;
         $mform = $this->_form;
         $type = $this->get_content_type();
 
@@ -62,14 +62,10 @@ class item_content extends dynamic_form {
         $mform->setType('title', PARAM_TEXT);
 
         if ($type === 'text') {
+            require_once($CFG->dirroot . '/repository/lib.php');
             $mform->addElement('editor', 'content_editor', get_string('blockcontent', 'block_exaport'), null,
-                block_exaport_item_content_editor_options());
+                block_exaport_item_content_editor_options() + ['return_types' => FILE_INTERNAL]);
             $mform->setType('content_editor', PARAM_RAW);
-            if ($this->is_pending()) {
-                // maxfiles=0 hides Moodle's draft-ID input; retain imported media without enabling uploads.
-                $mform->addElement('hidden', 'content_editor[itemid]', 0);
-                $mform->setType('content_editor[itemid]', PARAM_INT);
-            }
         } else if ($type === 'link') {
             $mform->addElement('url', 'url', get_string('url', 'block_exaport'), ['size' => 60]);
             $mform->setType('url', PARAM_URL);
@@ -119,15 +115,19 @@ class item_content extends dynamic_form {
     /** Validate owner-specific selections and file-manager submissions. */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
-        if ($this->is_pending()) {
+        $pending = $this->is_pending();
+        if ($pending || ($data['contenttype'] ?? '') === 'text') {
             try {
-                $seed = $this->pending_state($data);
+                $seed = $pending ? $this->pending_state($data) : ['id' => (int)$data['blockid'], 'key' => ''];
                 if (($data['operation'] ?? '') !== 'delete') {
-                    $item = item_editor::context((int)$data['itemid'], (int)$data['courseid']);
+                    $item = $this->item_context();
                     $block = $seed['id'] ? block_exaport_get_item_content_block($item, $seed['id']) : null;
+                    if ($data['contenttype'] === 'text' && !empty($data['content_editor']['itemid'])) {
+                        item_content_edit::remove_unused_files($data['content_editor']);
+                    }
                     // Quota belongs to the whole pending item; validate individual file limits here.
                     item_content_edit::normalise(item_content_edit::from_form((object)$data, $seed['key']),
-                        $item, $block, false);
+                        $item, $block, !$pending);
                 }
             } catch (\moodle_exception | \block_exacomp_permission_exception $exception) {
                 $field = ['file' => 'files_filemanager', 'text' => 'content_editor', 'link' => 'url']

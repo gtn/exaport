@@ -760,8 +760,10 @@ function block_exaport_content_return_url(int $courseid, int $itemid): moodle_ur
 
 /** Return options shared by standalone and dynamic text forms. */
 function block_exaport_item_content_editor_options(): array {
-    global $USER;
-    return ['trusttext' => true, 'subdirs' => false, 'maxfiles' => 0, 'maxbytes' => 0,
+    global $CFG, $USER;
+    require_once($CFG->libdir . '/formslib.php');
+    return ['trusttext' => true, 'subdirs' => true, 'maxfiles' => EDITOR_UNLIMITED_FILES,
+        'maxbytes' => get_max_upload_file_size($CFG->maxbytes, $CFG->block_exaport_max_uploadfile_size),
         'context' => context_user::instance($USER->id)];
 }
 
@@ -783,7 +785,7 @@ function block_exaport_item_content_file_options(?stdClass $item = null, ?stdCla
 }
 
 /**
- * Validate the proposed replacement of one file block before changing stored content.
+ * Validate uploads for a File block or the inline images of a Text block.
  *
  * Quota usage includes every Exaport file area in the destination owner's context,
  * as in the legacy quota check. Drafts belong to the submitting user. Existing
@@ -792,22 +794,23 @@ function block_exaport_item_content_file_options(?stdClass $item = null, ?stdCla
  * This is an upload-form boundary; migration and copy helpers do not call it.
  *
  * @param stdClass|null $item Trusted destination item, or null while creating an item.
- * @param stdClass|null $block Trusted existing file block, or null for an addition.
- * @param int $draftitemid Submitted file-manager draft ID.
+ * @param stdClass|null $block Trusted existing block, or null for an addition.
+ * @param int $draftitemid Submitted draft ID.
  * @param bool $checkquota Check this one block against saved usage; pending forms defer to the aggregate check.
+ * @param bool $inlineimages Whether this is a Text editor draft.
  * @return array|null Error code, component and string arguments, or null when valid.
  */
 function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdClass $block, int $draftitemid,
-        bool $checkquota = true): ?array {
+        bool $checkquota = true, bool $inlineimages = false): ?array {
     global $CFG, $DB, $USER;
 
-    if ($block && (!$item || (int)$block->itemid !== (int)$item->id || $block->type !== 'file')) {
+    if ($block && (!$item || (int)$block->itemid !== (int)$item->id || $block->type !== ($inlineimages ? 'text' : 'file'))) {
         throw new invalid_parameter_exception('File block does not belong to this item');
     }
     $draftfiles = $draftitemid ? get_file_storage()->get_area_files(
         context_user::instance((int)$USER->id)->id, 'user', 'draft', $draftitemid, 'id', false
     ) : [];
-    if (!$block && !$draftfiles) {
+    if (!$inlineimages && !$block && !$draftfiles) {
         return ['required', 'moodle', null];
     }
     if (!$draftitemid) {
@@ -815,26 +818,41 @@ function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdC
         return null;
     }
     $ownerid = (int)($item->userid ?? $USER->id);
-    $existingfiles = $block ? block_exaport_get_item_content_files($ownerid, (int)$block->id) : [];
+    $ownercontext = context_user::instance($ownerid);
+    $filearea = $inlineimages ? 'item_content_text' : 'item_content_file';
+    $existingfiles = $block ? get_file_storage()->get_area_files(
+        $ownercontext->id, 'block_exaport', $filearea, (int)$block->id, 'id', false) : [];
     if ($existingfiles && !$draftfiles && !get_file_storage()->get_file(
             context_user::instance((int)$USER->id)->id, 'user', 'draft', $draftitemid, '/', '.')) {
         // An expired or foreign draft is not an intentional removal of every saved file.
-        return ['invaliddata', 'error', null];
+        return $inlineimages ? ['itemeditorinvalid', 'block_exaport', null] : ['invaliddata', 'error', null];
     }
     $existingbytes = 0;
     $retained = [];
+    // Imported Text blocks can contain other media. Retain them only at the original path.
+    $filekey = static function(stored_file $file) use ($inlineimages): string {
+        if (!$inlineimages) {
+            return $file->get_contenthash();
+        }
+        $source = $file->is_external_file() ? 'ref:' . $file->get_referencefileid() : $file->get_contenthash();
+        return $file->get_filepath() . $file->get_filename() . ':' . $source;
+    };
     foreach ($existingfiles as $file) {
         $existingbytes += $file->get_filesize();
-        $hash = $file->get_contenthash();
+        $hash = $filekey($file);
         $retained[$hash] = ($retained[$hash] ?? 0) + 1;
     }
-    $ownercontext = context_user::instance($ownerid);
     // A pending modal cannot know which other blocks the main form will replace or remove.
     // Its caller validates the complete final collection before committing the item.
     if ($checkquota) {
-        $draftbytes = array_sum(array_map(static function(stored_file $file): int {
-            return (int)$file->get_filesize();
-        }, $draftfiles));
+        $draftbytes = 0;
+        foreach ($draftfiles as $file) {
+            // Reading an alias's size can sync it with its repository.
+            if ($inlineimages && $file->is_external_file() && empty($retained[$filekey($file)])) {
+                return ['itemeditorimagesonly', 'block_exaport', null];
+            }
+            $draftbytes += $file->get_filesize();
+        }
         $currentbytes = (int)$DB->get_field_sql(
             'SELECT COALESCE(SUM(filesize), 0) FROM {files} WHERE contextid = ? AND component = ? AND filename <> ?',
             [$ownercontext->id, 'block_exaport', '.']
@@ -847,20 +865,27 @@ function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdC
 
     // Core's draft saver silently drops oversized files, including grandfathered files.
     // Validate new/replaced bytes here so saving can retain old bytes without that filter.
-    $options = block_exaport_item_content_file_options($item, $block);
-    if (count($draftfiles) > $options['maxfiles']) {
+    $options = $inlineimages ? block_exaport_item_content_editor_options()
+        : block_exaport_item_content_file_options($item, $block);
+    if ($options['maxfiles'] > 0 && count($draftfiles) > $options['maxfiles']) {
         return ['maxfilesreached', 'moodle', $options['maxfiles']];
     }
     foreach ($draftfiles as $file) {
         if (!$options['subdirs'] && $file->get_filepath() !== '/') {
             return ['invaliddata', 'error', null];
         }
-        $hash = $file->get_contenthash();
+        $hash = $filekey($file);
         if (!empty($retained[$hash])) {
             $retained[$hash]--;
             continue;
         }
-        $usermaxbytes = get_user_max_upload_file_size($ownercontext, $options['maxbytes'], 0, 0, $file->get_userid());
+        if ($inlineimages && ($file->is_external_file() ||
+                !file_extension_in_typegroup($file->get_filename(), 'optimised_image') ||
+                mimeinfo('type', $file->get_filename()) !== $file->get_mimetype() || !$file->is_valid_image())) {
+            return ['itemeditorimagesonly', 'block_exaport', null];
+        }
+        $usermaxbytes = get_user_max_upload_file_size($ownercontext, $options['maxbytes'], 0, 0,
+            $inlineimages ? $USER : $file->get_userid());
         if ($usermaxbytes !== USER_CAN_IGNORE_FILE_SIZE_LIMITS && $options['maxbytes'] > 0 &&
                 $file->get_filesize() > $options['maxbytes']) {
             return ['maxbytesfile', 'error', (object)['file' => $file->get_filename(),
@@ -872,8 +897,8 @@ function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdC
 
 /** Recheck upload validation immediately before any block or file persistence. */
 function block_exaport_check_item_content_file_submission(?stdClass $item, ?stdClass $block, int $draftitemid,
-        bool $checkquota = true): void {
-    if ($error = block_exaport_item_content_file_submission_error($item, $block, $draftitemid, $checkquota)) {
+        bool $checkquota = true, bool $inlineimages = false): void {
+    if ($error = block_exaport_item_content_file_submission_error($item, $block, $draftitemid, $checkquota, $inlineimages)) {
         throw new moodle_exception($error[0], $error[1], '', $error[2]);
     }
 }

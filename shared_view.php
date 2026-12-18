@@ -156,6 +156,9 @@ foreach ($blocks as $block) {
                     'access' => 'view/' . $access,
                     'itemid' => (int)$item->id,
                 ]);
+                if (str_starts_with($access, 'category/')) {
+                    $itemurl->param('viewid', $view->id);
+                }
                 $link = html_writer::link($itemurl, trim($title) === '' ? block_exaport_get_string('show') : $title);
                 $blockcontent = html_writer::div($link, 'view-item-header view-item-link', ['title' => $item->type]);
             }

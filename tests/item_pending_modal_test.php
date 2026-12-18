@@ -342,6 +342,33 @@ final class item_pending_modal_test extends \advanced_testcase {
         $this->assertSame('<p>Accepted pending text</p>', $savedblocks[0]->content);
     }
 
+    public function test_only_images_still_in_the_editor_are_applied_to_the_page(): void {
+        global $CFG;
+        set_config('slasharguments', 0);
+        $args = $this->args('text');
+        $form = $this->request(item_content::class, $args, false);
+        $fields = $this->submitted_fields($form['html']);
+        $draftid = (int)$fields['content_editor']['itemid'];
+        $file = $this->upload($draftid, 'image.png', file_get_contents($CFG->dirroot . '/pix/moodlelogo.png'));
+        $this->upload($draftid, 'notes.txt');
+        $image = \moodle_url::make_draftfile_url($draftid, '/', 'image.png')->out(false);
+        $document = \moodle_url::make_draftfile_url($draftid, '/', 'notes.txt')->out(false);
+        $fields['content_editor']['text'] = '<img src="' . $image . '"><a href="' . $document . '">Notes</a>';
+        $refused = $this->request(item_content::class, $fields);
+        $this->assertFalse($refused['submitted']);
+        $this->assertStringContainsString(get_string('itemeditorimagesonly', 'block_exaport'), $refused['html']);
+
+        $fields['content_editor']['text'] = '<img src="' . $image . '">';
+        $result = $this->request(item_content::class, $fields);
+        $this->assertTrue($result['submitted']);
+        $this->assertCount(1, item_content_edit::draft_files($draftid));
+        $id = $this->commit_block(null, $result['result']['block']);
+        $block = block_exaport_get_item_content_blocks($id)[0];
+        $this->assertStringContainsString('@@PLUGINFILE@@/image.png', $block->content);
+        $this->assertTrue(get_file_storage()->file_exists($file->get_contextid(), 'block_exaport',
+            'item_content_text', $block->id, '/', 'image.png'));
+    }
+
     public function test_rendered_text_form_preserves_nested_imported_media_through_apply_reopen_and_commit(): void {
         global $DB, $USER;
         $item = $this->saved_item();

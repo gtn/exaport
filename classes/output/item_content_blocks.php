@@ -415,23 +415,27 @@ class item_content_blocks implements renderable, templatable {
             return '';
         }
 
-        $contentformat = isset($block->contentformat) ? (int)$block->contentformat : FORMAT_HTML;
+        $contentformat = (int)($block->contentformat ?? FORMAT_HTML);
         $ownercontext = context_user::instance($this->ownerid);
-        $fileitemid = (string)$block->id;
-        if (trim((string)$this->access, '/') !== '') {
+        if (str_contains($content, '@@PLUGINFILE@@/')) {
             // Keep the parent item and authorization route in editor-file URLs. The file
             // area's actual itemid remains the content block ID at the end of this route.
-            $fileitemid = trim((string)$this->access, '/') . '/itemid/' . (int)$block->itemid .
-                '/blockid/' . (int)$block->id;
+            $access = trim((string)$this->access, '/');
+            if ($access !== '') {
+                // Resolve only actual local links, including those in older Markdown or Moodle-format text.
+                if ($contentformat !== (int)FORMAT_HTML) {
+                    $content = format_text($content, $contentformat, ['context' => $ownercontext, 'filter' => false]);
+                    $contentformat = FORMAT_HTML;
+                }
+                $route = $access . '/itemid/' . (int)$block->itemid . '/blockid/' . (int)$block->id;
+                $viewid = str_starts_with($access, 'view/category/') ? optional_param('viewid', 0, PARAM_INT) : 0;
+                $content = \block_exaport\view_helper::rewrite_editor_files(
+                    $content, $ownercontext, 'item_content_text', $route, $viewid);
+            } else {
+                $content = file_rewrite_pluginfile_urls($content, 'pluginfile.php', $ownercontext->id,
+                    'block_exaport', 'item_content_text', (int)$block->id);
+            }
         }
-        $content = file_rewrite_pluginfile_urls(
-            $content,
-            'pluginfile.php',
-            $ownercontext->id,
-            'block_exaport',
-            'item_content_text',
-            $fileitemid
-        );
 
         return format_text($content, $contentformat, [
             'context' => $ownercontext,

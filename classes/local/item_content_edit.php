@@ -100,7 +100,8 @@ final class item_content_edit {
                     $state['content_editor']['text'] = file_merge_draft_areas($state['content_editor']['itemid'],
                         $context->id, $state['content_editor']['text'], false);
                 }
-                self::validate_editor_files($state['content_editor']['itemid'], $item, $block);
+                block_exaport_check_item_content_file_submission($item, $block,
+                    $state['content_editor']['itemid'], $checkquota, inlineimages: true);
             }
         } else if ($type === 'link') {
             $url = self::text($raw['url'] ?? '', PARAM_URL);
@@ -142,23 +143,20 @@ final class item_content_edit {
             $draftid = 0;
             if (!empty($state['modified']) && ($accepted > 0 || !$isfile)) {
                 $draftid = file_get_unused_draft_itemid();
-                if (!$isfile) {
-                    self::validate_editor_files($accepted, $item, $block);
-                }
                 // Copying into a fresh draft preserves the original-file source metadata. Preparing a
                 // draft from another draft would wrap that metadata again and disturb unchanged files.
                 $files = $accepted > 0 ? get_file_storage()->get_area_files(
                     $context->id, 'user', 'draft', $accepted) : [];
                 if ($files) {
                     file_merge_draft_area_into_draft_area($accepted, $draftid);
-                } else if ($isfile) {
+                } else if ($isfile || ($block && get_file_storage()->get_area_files(
+                        $context->id, 'block_exaport', 'item_content_text', $block->id, 'id', false))) {
+                    // Never treat a missing working draft as a request to discard saved media.
                     self::invalid();
                 }
                 if (!$isfile) {
                     // Plain text can have a draft number without a file area. Its accepted text still wins.
-                    $text = file_rewrite_urls_to_pluginfile($state['content_editor']['text'], $accepted);
-                    $data['content_editor']['text'] = file_rewrite_pluginfile_urls($text, 'draftfile.php',
-                        $context->id, 'user', 'draft', $draftid);
+                    $data['content_editor']['text'] = self::draft_text($state['content_editor'], $draftid);
                 }
             } else {
                 $text = !$isfile ? $state['content_editor']['text'] : null;
@@ -176,6 +174,25 @@ final class item_content_edit {
             }
         }
         return $data;
+    }
+
+    /** Rewrite either style of Moodle draft URL into the working draft's slash paths. */
+    private static function draft_text(array $editor, int $draftid): string {
+        global $USER;
+        $text = file_rewrite_urls_to_pluginfile($editor['text'], (int)$editor['itemid']);
+        return file_rewrite_pluginfile_urls($text, 'draftfile.php',
+            \context_user::instance($USER->id)->id, 'user', 'draft', $draftid);
+    }
+
+    /** Discard removed HTML images before counting a working draft against the quota or saving it. */
+    public static function remove_unused_files(array $editor): void {
+        $draftid = self::integer($editor['itemid'] ?? 0);
+        if (!$draftid || !is_string($editor['text'] ?? null) || (int)($editor['format'] ?? FORMAT_HTML) !== (int)FORMAT_HTML) {
+            return;
+        }
+        // Core's orphan check expects slash paths, even when the editor uses draftfile.php?file= URLs.
+        $editor['text'] = self::draft_text($editor, $draftid);
+        file_remove_editor_orphaned_files($editor);
     }
 
     /**
@@ -202,11 +219,10 @@ final class item_content_edit {
         $context = \context_user::instance((int)$item->userid);
         $data = (object)$state;
         if ($state['type'] === 'text') {
+            self::remove_unused_files($data->content_editor);
             $options = block_exaport_item_content_editor_options();
-            // Validation permits only retained editor attachments. Do not let core's upload filters
-            // truncate grandfathered files after they have already passed that validation.
-            $options['subdirs'] = true;
-            $options['maxfiles'] = -1;
+            // New images have passed the upload limits. Keep older imported files even if the limit has since fallen.
+            $options['maxbytes'] = 0;
             $data = file_postupdate_standard_editor($data, 'content', $options, $context,
                 'block_exaport', 'item_content_text', (int)$block->id);
             $DB->update_record('block_exaportitemblock', (object)['id' => $block->id,
@@ -229,32 +245,6 @@ final class item_content_edit {
         global $USER;
         return $draftid > 0 ? get_file_storage()->get_area_files(\context_user::instance($USER->id)->id,
             'user', 'draft', $draftid, 'id', false) : [];
-    }
-
-    /** Existing imported editor files may be kept, but this editor does not offer new uploads. */
-    private static function validate_editor_files(int $draftid, ?\stdClass $item, ?\stdClass $block): void {
-        if (!$draftid) {
-            return;
-        }
-        $original = [];
-        if ($item && $block) {
-            $files = get_file_storage()->get_area_files(\context_user::instance($item->userid)->id,
-                'block_exaport', 'item_content_text', (int)$block->id, 'id', false);
-            foreach ($files as $file) {
-                $original[$file->get_filepath() . $file->get_filename() . ':' . $file->get_contenthash()] = true;
-            }
-        }
-        global $USER;
-        if ($original && !get_file_storage()->get_file(\context_user::instance($USER->id)->id,
-                'user', 'draft', $draftid, '/', '.')) {
-            self::invalid();
-        }
-        foreach (self::draft_files($draftid) as $file) {
-            $key = $file->get_filepath() . $file->get_filename() . ':' . $file->get_contenthash();
-            if (!isset($original[$key])) {
-                self::invalid();
-            }
-        }
     }
 
     /** Strictly parse ids so malformed JSON cannot silently become a new record. */

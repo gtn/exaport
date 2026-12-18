@@ -28,25 +28,33 @@ defined('MOODLE_INTERNAL') || die();
 class view_helper {
 
     /**
-     * Find only images actually embedded in the current description. The editor file area
-     * can still contain files removed from the text, including on older Collections.
+     * Find local files in the same cleaned HTML we display. A draft can contain
+     * files removed from the text and unselected Personal Information files.
      *
-     * @param string $html Stored description.
-     * @return array The description body and its image elements grouped by file path.
+     * @param string $html Stored editor text.
+     * @param string $filearea Collection description or block content.
+     * @return array The body and its file references grouped by file path.
      */
-    private static function description_images(string $html): array {
+    private static function editor_files(string $html, string $filearea): array {
         $doc = new \DOMDocument();
         $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' .
             clean_text($html, FORMAT_HTML) . '</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        $images = [];
-        foreach ($doc->getElementsByTagName('img') as $image) {
-            $src = $image->getAttribute('src');
-            if (str_starts_with($src, '@@PLUGINFILE@@/')) {
-                $path = substr(parse_url($src, PHP_URL_PATH), strlen('@@PLUGINFILE@@'));
-                $images[rawurldecode($path)][] = $image;
+        $files = [];
+        $attributes = ['img' => 'src'];
+        if ($filearea === 'view_content') {
+            // Older text blocks also support file links and embedded media.
+            $attributes += ['a' => 'href', 'audio' => 'src', 'video' => 'src', 'source' => 'src', 'track' => 'src'];
+        }
+        foreach ($attributes as $tag => $attribute) {
+            foreach ($doc->getElementsByTagName($tag) as $element) {
+                $src = $element->getAttribute($attribute);
+                if (str_starts_with($src, '@@PLUGINFILE@@/')) {
+                    $path = substr(parse_url($src, PHP_URL_PATH), strlen('@@PLUGINFILE@@'));
+                    $files[rawurldecode($path)][] = [$element, $attribute];
+                }
             }
         }
-        return [$doc->getElementsByTagName('body')->item(0), $images];
+        return [$doc->getElementsByTagName('body')->item(0), $files];
     }
 
     /**
@@ -57,20 +65,24 @@ class view_helper {
      * @return string Formatted description.
      */
     public static function format_description(\stdClass $view, string $access = ''): string {
-        $html = $view->description ?? '';
+        return self::format_editor_text($view, $access, $view->description ?? '', 'view');
+    }
+
+    /** Rewrite only local references, using the Collection reader's current grant. */
+    public static function format_editor_text(\stdClass $view, string $access, string $html, string $filearea): string {
         if (str_contains($html, '@@PLUGINFILE@@/')) {
-            [$body, $images] = self::description_images($html);
+            [$body, $files] = self::editor_files($html, $filearea);
             $context = \context_user::instance($view->userid);
             $access = $access ?: 'id/' . $view->userid . '-' . $view->id;
             // Never append the sharing grant to external URLs or other author-supplied attributes.
-            foreach ($images as $path => $elements) {
-                $url = \moodle_url::make_pluginfile_url($context->id, 'block_exaport', 'view', null,
+            foreach ($files as $path => $elements) {
+                $url = \moodle_url::make_pluginfile_url($context->id, 'block_exaport', $filearea, null,
                     '/' . $access . '/', substr($path, 1));
                 if (str_starts_with($access, 'category/')) {
                     $url->param('viewid', $view->id);
                 }
-                foreach ($elements as $image) {
-                    $image->setAttribute('src', $url->out(false));
+                foreach ($elements as [$element, $attribute]) {
+                    $element->setAttribute($attribute, $url->out(false));
                 }
             }
             $html = '';
@@ -82,14 +94,17 @@ class view_helper {
     }
 
     /**
-     * Resolve an embedded image using the same live sharing check as the Collection reader.
+     * Resolve an editor file using the same live sharing check as the Collection reader.
      *
      * @param \context $context Context in the pluginfile URL.
-     * @param array $args Collection access path followed by the image path.
+     * @param string $filearea Collection description or block content.
+     * @param array $args Collection access path followed by the file path.
      * @return \stored_file|false
      */
-    public static function description_image_file(\context $context, array $args): \stored_file|false {
-        if ($context->contextlevel !== CONTEXT_USER || !$args) {
+    public static function editor_file(\context $context, string $filearea, array $args): \stored_file|false {
+        global $DB;
+
+        if ($context->contextlevel !== CONTEXT_USER || !$args || !in_array($filearea, ['view', 'view_content'], true)) {
             return false;
         }
         // Category links use category/hash/token plus viewid. All other grants have two segments.
@@ -100,13 +115,43 @@ class view_helper {
         }
         $filename = array_pop($args);
         $filepath = '/' . ($args ? implode('/', $args) . '/' : '');
-        $file = get_file_storage()->get_file($context->id, 'block_exaport', 'view', $view->id, $filepath, $filename);
+        $file = get_file_storage()->get_file($context->id, 'block_exaport', $filearea, $view->id, $filepath, $filename);
         if (!$file || $file->is_directory() || $file->is_external_file()) {
             return false;
         }
-        [, $images] = self::description_images($view->description ?? '');
+        $texts = [$view->description ?? ''];
+        if ($filearea === 'view_content') {
+            // Only blocks in the current layout are visible to readers.
+            try {
+                $columns = view_layout::columns((int)$view->layout);
+            } catch (\invalid_parameter_exception $e) {
+                $columns = 2; // Same fallback as shared_view.php for older Collections.
+            }
+            $texts = $DB->get_fieldset_select('block_exaportviewblock', 'text',
+                'viewid = ? AND type IN (?, ?) AND positionx BETWEEN 1 AND ?',
+                [$view->id, 'text', 'personal_information', $columns]);
+        }
         $path = $file->get_filepath() . $file->get_filename();
-        return isset($images[$path]) && $file->is_valid_image() ? $file : false;
+        foreach ($texts as $html) {
+            if (!str_contains($html ?? '', '@@PLUGINFILE@@/')) {
+                continue;
+            }
+            [, $files] = self::editor_files($html, $filearea);
+            foreach ($files[$path] ?? [] as [$element]) {
+                if ($element->tagName !== 'img' || $file->is_valid_image()) {
+                    return $file;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Remove both editor file areas when the owner deletes a Collection. */
+    public static function delete_editor_files(int $userid, int $viewid): void {
+        $contextid = \context_user::instance($userid)->id;
+        $fs = get_file_storage();
+        $fs->delete_area_files($contextid, 'block_exaport', 'view', $viewid);
+        $fs->delete_area_files($contextid, 'block_exaport', 'view_content', $viewid);
     }
 
     /**

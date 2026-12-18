@@ -39,9 +39,9 @@ function block_exaport_pluginfile($course, $cm, $context, $filearea, $args, $for
         return false;
     }
 
-    $lifetime = in_array($filearea, ['category_icon', 'item_content_linked', 'view'], true) ? 0 : null;
+    $lifetime = in_array($filearea, ['category_icon', 'item_content_linked', 'view', 'view_content'], true) ? 0 : null;
     if (in_array($filearea, [
-            'item_content_linked', 'item_content_file', 'item_content_text', 'item_file', 'item_iconfile',
+            'item_content_linked', 'item_content_file', 'item_content_text', 'item_file', 'item_iconfile', 'view_content',
     ], true)) {
         // Keep HTML sanitising and Moodle's download options at the delivery boundary.
         block_exaport_send_item_file($file, $lifetime, $forcedownload, $options);
@@ -240,21 +240,8 @@ function block_exaport_get_authorized_file(context $context, string $filearea, a
 
             return $file;
         case 'view':
-            return \block_exaport\view_helper::description_image_file($context, $args);
         case 'view_content':
-            $filename = array_pop($args);
-
-            // Other params together are the access string.
-            $access = join('/', $args);
-
-            if (!$view = block_exaport_get_view_from_access($access)) {
-                print_error("viewnotfound", "block_exaport");
-            }
-
-            // Get file.
-            $fs = get_file_storage();
-            $file = $fs->get_file(context_user::instance($view->userid)->id, 'block_exaport', $filearea, $view->id, '/', $filename);
-            return $file;
+            return \block_exaport\view_helper::editor_file($context, $filearea, $args);
         case 'personal_information_view':
             $filename = array_pop($args);
 
@@ -474,22 +461,37 @@ function block_exaport_output_fragment_blockedit($args) {
 
     $type = clean_param($args['type_block'] ?? '', PARAM_TEXT);
     $id = clean_param($args['item_id'] ?? 0, PARAM_INT);
-    // Set draft_itemid in $_POST so file_get_submitted_draft_itemid() works.
-    if (!empty($args['draft_itemid'])) {
-        $_POST['text'] = ['itemid' => clean_param($args['draft_itemid'], PARAM_INT)];
-    }
-
-    $formdata = blockedit::load_form($id, $type);
+    $draftid = clean_param($args['draft_itemid'] ?? 0, PARAM_INT);
+    $formdata = blockedit::load_form($id, $type, $draftid);
 
     // Initialize the HTML editor for block types that have a textarea.
     // Calling use_editor() queues JS via $PAGE->requires, which the Fragment API captures automatically.
     if ($formdata->type == 'text' || $formdata->type == 'personal_information') {
-        $editor = editors_get_preferred_editor(FORMAT_HTML);
-        $editor->use_editor('id_block_text', [
+        $options = [
             'maxfiles' => EDITOR_UNLIMITED_FILES,
             'maxbytes' => $CFG->block_exaport_max_uploadfile_size,
             'autosave' => false,
-        ]);
+        ];
+        $pickers = [];
+        if ($formdata->type === 'text' && $draftid) {
+            require_once($CFG->dirroot . '/repository/lib.php');
+            $context = context_system::instance();
+            require_capability('block/exaport:use', $context);
+            // All text blocks share the Collection's draft. Only offer local image uploads here.
+            $options['context'] = $context;
+            $options['return_types'] = FILE_INTERNAL;
+            $image = initialise_filepicker((object)[
+                'accepted_types' => ['web_image'], 'return_types' => FILE_INTERNAL, 'context' => $context,
+                'env' => 'filepicker',
+            ]);
+            $image->context = $context;
+            $image->client_id = uniqid();
+            $image->env = 'editor';
+            $image->itemid = $draftid;
+            $image->maxbytes = $options['maxbytes'];
+            $pickers['image'] = $image;
+        }
+        editors_get_preferred_editor(FORMAT_HTML)->use_editor('id_block_text', $options, $pickers);
     }
 
     return $formdata->html;

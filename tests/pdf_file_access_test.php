@@ -55,7 +55,7 @@ final class pdf_file_access_test extends \advanced_testcase {
     public static function shared_images(): array {
         $cases = [];
         foreach (['users', 'groups', 'everyone', 'public', 'email', 'category_public', 'category_groups'] as $channel) {
-            foreach (['item_content_file', 'item_content_text', 'view'] as $area) {
+            foreach (['item_content_file', 'item_content_text', 'view', 'view_content'] as $area) {
                 foreach ([true, false] as $slasharguments) {
                     $cases[$channel . '/' . $area . '/' . (int)$slasharguments] = [$channel, $area, $slasharguments];
                 }
@@ -64,7 +64,7 @@ final class pdf_file_access_test extends \advanced_testcase {
         return $cases;
     }
 
-    /** Build an image in a shared Collection's description or one of its Pages. */
+    /** Build an image in a shared Collection's description, text block or one of its Pages. */
     private function fixture(string $channel = 'public', string $area = 'item_content_file', bool $slasharguments = true): \stdClass {
         global $DB, $CFG;
         $owner = $this->getDataGenerator()->create_user();
@@ -125,14 +125,23 @@ final class pdf_file_access_test extends \advanced_testcase {
         ob_start();
         imagepng($image);
         $png = ob_get_clean();
+        $collectionfile = in_array($area, ['view', 'view_content'], true);
         $file = get_file_storage()->create_file_from_string([
             'contextid' => $context->id, 'component' => 'block_exaport', 'filearea' => $area,
-            'itemid' => $area === 'view' ? $viewid : $block->id, 'filepath' => '/nested/', 'filename' => 'image space.png',
+            'itemid' => $collectionfile ? $viewid : $block->id, 'filepath' => '/nested/', 'filename' => 'image space.png',
         ], $png);
-        if ($area === 'view') {
-            $view->description = '<p>Reflection</p><img src="@@PLUGINFILE@@/nested/image%20space.png" alt="Photo">';
-            $DB->set_field('block_exaportview', 'description', $view->description, ['id' => $viewid]);
-            $html = view_helper::format_description($view, $access);
+        if ($collectionfile) {
+            $text = '<p>Reflection</p><img src="@@PLUGINFILE@@/nested/image%20space.png" alt="Photo">';
+            if ($area === 'view') {
+                $view->description = $text;
+                $DB->set_field('block_exaportview', 'description', $text, ['id' => $viewid]);
+                $html = view_helper::format_description($view, $access);
+            } else {
+                $DB->insert_record('block_exaportviewblock', [
+                    'viewid' => $viewid, 'type' => 'text', 'positionx' => 1, 'text' => $text,
+                ]);
+                $html = view_helper::format_editor_text($view, $access, $text, $area);
+            }
             $this->assertSame(1, preg_match('~<img [^>]*src="([^"]+)"~', $html, $matches));
             $url = html_entity_decode($matches[1]);
         } else {
@@ -380,6 +389,56 @@ final class pdf_file_access_test extends \advanced_testcase {
         $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
     }
 
+    public function test_reopening_a_text_block_uses_the_collections_current_draft(): void {
+        global $DB;
+        $f = $this->fixture('users', 'view_content');
+        $this->setUser($f->owner);
+        $id = $DB->get_field('block_exaportviewblock', 'id', ['viewid' => $f->viewid, 'type' => 'text']);
+        $draftid = file_get_unused_draft_itemid();
+        $form = blockedit::load_form($id, 'text', $draftid);
+        $this->assertStringContainsString('/user/draft/' . $draftid . '/nested/image%20space.png', $form->html);
+    }
+
+    public function test_block_file_requires_a_visible_reference_in_the_correct_area(): void {
+        global $DB;
+        $f = $this->fixture('category_public', 'view_content');
+        $args = [...explode('/', $f->access), 'nested', 'image space.png'];
+        $conditions = ['viewid' => $f->viewid, 'type' => 'text'];
+        $other = new \moodle_url($f->url, ['viewid' => $f->viewid + 1]);
+        $this->assertFalse(block_exaport_get_pdf_image_file($other->out(false), $f->access));
+        $this->assertFalse(block_exaport_get_authorized_file(\context_user::instance($f->recipient->id), 'view_content', $args));
+
+        $DB->set_field('block_exaportviewblock', 'positionx', 3, $conditions);
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
+        $DB->set_field('block_exaportviewblock', 'positionx', 1, $conditions);
+        $this->assertNotEmpty(block_exaport_get_pdf_image_file($f->url, $f->access));
+
+        // A description image with the same name must not keep the deleted block's file accessible.
+        $text = $DB->get_field('block_exaportviewblock', 'text', $conditions);
+        $DB->set_field('block_exaportview', 'description', $text, ['id' => $f->viewid]);
+        $DB->delete_records('block_exaportviewblock', $conditions);
+        $this->assertFalse(block_exaport_get_authorized_file($f->context, 'view_content', $args));
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
+    }
+
+    public function test_existing_block_file_links_require_an_explicit_reference(): void {
+        global $DB;
+        $f = $this->fixture('email', 'view_content');
+        $args = [...explode('/', $f->access), 'handout.pdf'];
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $f->context->id, 'component' => 'block_exaport', 'filearea' => 'view_content',
+            'itemid' => $f->viewid, 'filepath' => '/', 'filename' => 'handout.pdf',
+        ], 'Handout');
+        $conditions = ['viewid' => $f->viewid, 'type' => 'text'];
+        $text = '<a href="@@PLUGINFILE@@/handout.pdf">Read</a>';
+        $DB->set_field('block_exaportviewblock', 'text', $text, $conditions);
+        $result = block_exaport_get_authorized_file($f->context, 'view_content', $args);
+        $this->assertSame($file->get_contenthash(), $result->get_contenthash());
+
+        $DB->set_field('block_exaportviewblock', 'text', '<img src="@@PLUGINFILE@@/handout.pdf">', $conditions);
+        $this->assertFalse(block_exaport_get_authorized_file($f->context, 'view_content', $args));
+    }
+
     public function test_description_does_not_send_the_grant_to_other_sites_or_the_printed_document(): void {
         global $DB;
         $f = $this->fixture('email', 'view');
@@ -511,6 +570,10 @@ final class pdf_file_access_test extends \advanced_testcase {
             'filearea' => 'view_content', 'itemid' => $f->viewid, 'filepath' => '/', 'filename' => 'view.png',
         ], $f->file);
         $url = $base . 'view_content/' . $f->access . '/view.png';
+        $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));
+        $DB->insert_record('block_exaportviewblock', [
+            'viewid' => $f->viewid, 'type' => 'text', 'positionx' => 1, 'text' => '<img src="@@PLUGINFILE@@/view.png">',
+        ]);
         $this->assertNotEmpty(block_exaport_get_pdf_image_file($url, $f->access));
         set_config('block_exaport_disable_externaccess', 1);
         $this->assertFalse(block_exaport_get_pdf_image_file($url, $f->access));

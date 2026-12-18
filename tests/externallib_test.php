@@ -33,19 +33,24 @@ final class externallib_test extends \advanced_testcase {
         ], $name);
     }
 
-    public function test_deleting_a_collection_removes_only_its_description_files(): void {
+    public function test_deleting_a_collection_removes_only_its_editor_files(): void {
         $this->resetAfterTest(true);
         $owner = $this->getDataGenerator()->create_user();
         $this->setUser($owner);
         $viewid = $this->create_view($owner);
         $otherid = $this->create_view($owner);
-        $this->create_file($owner->id, 'view', $viewid, '/', 'cover.png');
-        $this->create_file($owner->id, 'view', $otherid, '/', 'cover.png');
+        $areas = ['view', 'view_content'];
+        foreach ($areas as $area) {
+            $this->create_file($owner->id, $area, $viewid, '/', 'cover.png');
+            $this->create_file($owner->id, $area, $otherid, '/', 'cover.png');
+        }
 
         \block_exaport\externallib\externallib::view_delete($viewid);
         $contextid = \context_user::instance($owner->id)->id;
-        $this->assertFalse(get_file_storage()->file_exists($contextid, 'block_exaport', 'view', $viewid, '/', 'cover.png'));
-        $this->assertTrue(get_file_storage()->file_exists($contextid, 'block_exaport', 'view', $otherid, '/', 'cover.png'));
+        foreach ($areas as $area) {
+            $this->assertFalse(get_file_storage()->file_exists($contextid, 'block_exaport', $area, $viewid, '/', 'cover.png'));
+            $this->assertTrue(get_file_storage()->file_exists($contextid, 'block_exaport', $area, $otherid, '/', 'cover.png'));
+        }
     }
 
     public function test_response_ignores_residual_parent_content_and_returns_structured_content(): void {

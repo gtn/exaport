@@ -102,7 +102,7 @@ if ($action == 'delete') {
         $DB->delete_records('block_exaportviewblock', $conditions);
         $conditions = array("id" => $view->id);
         $status = $DB->delete_records('block_exaportview', $conditions);
-        get_file_storage()->delete_area_files(context_user::instance($USER->id)->id, 'block_exaport', 'view', $view->id);
+        \block_exaport\view_helper::delete_editor_files($USER->id, $view->id);
 
         block_exaport_add_to_log(SITEID, 'blog', 'delete',
             'views_mod.php?courseid=' . $courseid . '&id=' . $view->id . '&action=delete&confirm=1', $view->name);
@@ -511,7 +511,9 @@ if ($editform->is_cancelled()) {
 
             try {
                 // Add blocks.
-                $blocks = file_save_draft_area_files(required_param('draft_itemid', PARAM_INT), context_user::instance($USER->id)->id,
+                // Keep the same draft for the canvas and any blocks reopened after an AJAX save.
+                $view->draft_itemid = required_param('draft_itemid', PARAM_INT);
+                $blocks = file_save_draft_area_files($view->draft_itemid, context_user::instance($USER->id)->id,
                     'block_exaport', 'view_content', $view->id,
                     array('trusttext' => true, 'subdirs' => true, 'maxfiles' => 99, 'context' => context_user::instance($USER->id),
                         'maxbytes' => $CFG->block_exaport_max_uploadfile_size),
@@ -576,8 +578,6 @@ if ($editform->is_cancelled()) {
             if (optional_param('ajax', 0, PARAM_INT)) {
                 $ret = new stdClass;
                 $ret->ok = true;
-                file_prepare_draft_area($view->draft_itemid, context_user::instance($USER->id)->id, 'block_exaport', 'view_content',
-                    $view->id, array('subdirs' => true, 'maxbytes' => $CFG->block_exaport_max_uploadfile_size), null);
                 $ret->blocks = json_encode(block_exaport_get_view_blocks($view));
 
                 echo json_encode($ret);

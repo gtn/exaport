@@ -20,7 +20,7 @@ namespace block_exaport;
 defined('MOODLE_INTERNAL') || die();
 
 class blockedit {
-    static function load_form(int $id, string $type = ''): object {
+    static function load_form(int $id, string $type = '', ?int $draftid = null): object {
         global $DB, $USER;
 
         $blockdata = (object)[];
@@ -47,7 +47,7 @@ class blockedit {
                 $html = self::get_form_cvinfo($id, $blockdata);
                 break;
             case 'text':
-                $html = self::get_form_text($id, $blockdata);
+                $html = self::get_form_text($id, $blockdata, draftid: $draftid);
                 break;
             case 'headline':
                 $html = self::get_form_headline($id, $blockdata);
@@ -295,19 +295,19 @@ class blockedit {
      * @param int $id Block ID, or zero for draft content
      * @param object|array $blockdata Block content
      * @param bool $shownotify Whether to show view save and notification actions
+     * @param int|null $draftid The Collection's content draft when editing via a fragment
      * @return string Text-block form HTML
      */
-    static function get_form_text($id, $blockdata = [], bool $shownotify = true) {
+    static function get_form_text($id, $blockdata = [], bool $shownotify = true, ?int $draftid = null) {
         global $CFG, $PAGE, $USER;
 
         if (isset($blockdata->text) && $blockdata->text) {
-            $draftideditor = file_get_submitted_draft_itemid('text');
             $text = file_rewrite_pluginfile_urls($blockdata->text,
                 'draftfile.php',
                 \context_user::instance($USER->id)->id,
                 'user',
                 'draft',
-                $draftideditor);
+                $draftid ?? file_get_submitted_draft_itemid('text'));
         } else {
             $text = '';
         }

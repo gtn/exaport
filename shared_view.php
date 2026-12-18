@@ -143,9 +143,7 @@ foreach ($blocks as $block) {
 
     $blockcontent = '';
     if ($block->text !== null && $block->text !== '') {
-        $block->text = file_rewrite_pluginfile_urls($block->text, 'pluginfile.php', context_user::instance($view->userid)->id,
-            'block_exaport', 'view_content', $access);
-        $block->text = format_text($block->text, FORMAT_HTML);
+        $block->text = \block_exaport\view_helper::format_editor_text($view, $access, $block->text, 'view_content');
     }
     $attachments = [];
     switch ($block->type) {

@@ -17,6 +17,7 @@
 
 require_once(__DIR__ . '/inc.php');
 require_once(__DIR__ . '/blockmediafunc.php');
+require_once($CFG->dirroot . '/repository/lib.php');
 
 use function block_exaport\common\print_error;
 
@@ -93,7 +94,7 @@ $returnurl = $CFG->wwwroot . '/blocks/exaport/views_mod.php?courseid=' . $course
 if ($action == 'delete') {
     require_sesskey();
 
-    if (!$view) {
+    if (empty($view->id)) {
         print_error("viewnotfound", "block_exaport");
     }
     if (data_submitted() && $confirm && confirm_sesskey()) {
@@ -101,6 +102,7 @@ if ($action == 'delete') {
         $DB->delete_records('block_exaportviewblock', $conditions);
         $conditions = array("id" => $view->id);
         $status = $DB->delete_records('block_exaportview', $conditions);
+        get_file_storage()->delete_area_files(context_user::instance($USER->id)->id, 'block_exaport', 'view', $view->id);
 
         block_exaport_add_to_log(SITEID, 'blog', 'delete',
             'views_mod.php?courseid=' . $courseid . '&id=' . $view->id . '&action=delete&confirm=1', $view->name);
@@ -183,7 +185,8 @@ class block_exaport_view_edit_form extends block_exaport_moodleform {
 
                 $mform->addElement('editor', 'description_editor', get_string('viewdescription', 'block_exaport'),
                     array('rows' => '20', 'cols' => '5'),
-                    array('maxfiles' => EDITOR_UNLIMITED_FILES, 'maxbytes' => $CFG->block_exaport_max_uploadfile_size));
+                    ['maxfiles' => EDITOR_UNLIMITED_FILES, 'maxbytes' => $CFG->block_exaport_max_uploadfile_size,
+                        'return_types' => FILE_INTERNAL]);
                 $mform->setType('description', PARAM_RAW);
                 $mform->add_exaport_help_button('description_editor', 'forms.view.description_editor');
 
@@ -346,6 +349,14 @@ class block_exaport_view_edit_form extends block_exaport_moodleform {
         return $form;
     }
 
+    /** Save embedded description files under the owner's Collection ID. */
+    public function save_description(stdClass $view): stdClass {
+        global $USER;
+
+        return file_postupdate_standard_editor($view, 'description', ['subdirs' => true, 'maxfiles' => 99],
+            context_user::instance($USER->id), 'block_exaport', 'view', $view->id);
+    }
+
     private function build_category_options(array $outercategories, string $entryname, array $categories): array {
         global $DB, $USER;
         foreach ($outercategories as $curcategory) {
@@ -360,11 +371,6 @@ class block_exaport_view_edit_form extends block_exaport_moodleform {
         return $categories;
     }
 }
-
-$textfieldoptions = array('trusttext' => true,
-    'subdirs' => true,
-    'maxfiles' => 99,
-    'context' => context_user::instance($USER->id)->id);
 
 $editform = new block_exaport_view_edit_form($_SERVER['REQUEST_URI'],
     array('view' => $view, 'course' => $COURSE->id, 'action' => $action, 'type' => $type, 'catid' => $categoryid));
@@ -382,11 +388,6 @@ if ($editform->is_cancelled()) {
             optional_param('shareall', 0, PARAM_INT)
         );
     }
-    if ($type == 'title' or $action == 'add') {
-        $formview = file_postupdate_standard_editor($formview, 'description', $textfieldoptions, context_user::instance($USER->id),
-            'block_exaport', 'view', $view->id);
-    }
-
     $dbview = $formview;
     $dbview->timemodified = time();
     if (!$view || !isset($view->hash)) {
@@ -410,7 +411,13 @@ if ($editform->is_cancelled()) {
             if (empty($dbview->layout) || $dbview->layout == 0) {
                 $dbview->layout = 2;
             }
+            $transaction = $DB->start_delegated_transaction();
             if ($dbview->id = $DB->insert_record('block_exaportview', $dbview)) {
+                // Moodle can only move the description files out of the draft once the Collection has an ID.
+                $dbview = $editform->save_description($dbview);
+                $DB->set_field('block_exaportview', 'description', $dbview->description, ['id' => $dbview->id]);
+                $transaction->allow_commit();
+
                 // Auto fill with the artefacts.
                 if (isset($dbview->autofill) and $dbview->autofill == 1) {
                     $filledartefacts = fill_view_with_artefacts($dbview->id);
@@ -437,6 +444,9 @@ if ($editform->is_cancelled()) {
             }
 
             $dbview->id = $view->id;
+            if ($type === 'title') {
+                $dbview = $editform->save_description($dbview);
+            }
             if (empty($dbview->layout) || $dbview->layout == 0) {
                 if (empty($view->layout) || $view->layout == 0) {
                     $dbview->layout = 2;
@@ -1011,7 +1021,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         echo $PAGE->get_renderer('block_exaport')->view_content_canvas(
             (int)$view->layout,
             title: format_string($view->name ?? '', true, ['context' => $context]),
-            description: format_text($view->description ?? '', FORMAT_HTML, ['context' => $context])
+            description: \block_exaport\view_helper::format_description($view)
         );
 
         break;

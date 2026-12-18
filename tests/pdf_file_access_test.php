@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
 require_once(__DIR__ . '/../lib.php');
 require_once(__DIR__ . '/../lib/pdf_helpers.php');
 require_once(__DIR__ . '/fixtures/exaport_test_helpers_trait.php');
@@ -54,7 +55,7 @@ final class pdf_file_access_test extends \advanced_testcase {
     public static function shared_images(): array {
         $cases = [];
         foreach (['users', 'groups', 'everyone', 'public', 'email', 'category_public', 'category_groups'] as $channel) {
-            foreach (['item_content_file', 'item_content_text'] as $area) {
+            foreach (['item_content_file', 'item_content_text', 'view'] as $area) {
                 foreach ([true, false] as $slasharguments) {
                     $cases[$channel . '/' . $area . '/' . (int)$slasharguments] = [$channel, $area, $slasharguments];
                 }
@@ -63,7 +64,7 @@ final class pdf_file_access_test extends \advanced_testcase {
         return $cases;
     }
 
-    /** Build an image inside an item selected by a genuinely shared collection. */
+    /** Build an image in a shared Collection's description or one of its Pages. */
     private function fixture(string $channel = 'public', string $area = 'item_content_file', bool $slasharguments = true): \stdClass {
         global $DB, $CFG;
         $owner = $this->getDataGenerator()->create_user();
@@ -126,11 +127,19 @@ final class pdf_file_access_test extends \advanced_testcase {
         $png = ob_get_clean();
         $file = get_file_storage()->create_file_from_string([
             'contextid' => $context->id, 'component' => 'block_exaport', 'filearea' => $area,
-            'itemid' => $block->id, 'filepath' => '/nested/', 'filename' => 'image space.png',
+            'itemid' => $area === 'view' ? $viewid : $block->id, 'filepath' => '/nested/', 'filename' => 'image space.png',
         ], $png);
-        $path = '/' . $context->id . '/block_exaport/' . $area . '/view/' . $access .
-            '/itemid/' . $itemid . '/blockid/' . $block->id . '/nested/image space.png';
-        $url = \moodle_url::make_file_url($CFG->wwwroot . '/pluginfile.php', $path)->out(false);
+        if ($area === 'view') {
+            $view->description = '<p>Reflection</p><img src="@@PLUGINFILE@@/nested/image%20space.png" alt="Photo">';
+            $DB->set_field('block_exaportview', 'description', $view->description, ['id' => $viewid]);
+            $html = view_helper::format_description($view, $access);
+            $this->assertSame(1, preg_match('~<img [^>]*src="([^"]+)"~', $html, $matches));
+            $url = html_entity_decode($matches[1]);
+        } else {
+            $path = '/' . $context->id . '/block_exaport/' . $area . '/view/' . $access .
+                '/itemid/' . $itemid . '/blockid/' . $block->id . '/nested/image space.png';
+            $url = \moodle_url::make_file_url($CFG->wwwroot . '/pluginfile.php', $path)->out(false);
+        }
         if (in_array($channel, ['public', 'email', 'category_public'], true)) {
             $this->setGuestUser();
         } else {
@@ -353,6 +362,47 @@ final class pdf_file_access_test extends \advanced_testcase {
             $DB->insert_record('block_exaportviewshar', ['viewid' => $f->viewid, 'userid' => $f->recipient->id]);
         }
         $this->assertSame($f->file->get_contenthash(), block_exaport_get_pdf_image_file($f->url, $f->access)->get_contenthash());
+    }
+
+    public function test_description_images_require_the_current_collection_and_an_embedded_image(): void {
+        global $DB;
+        $f = $this->fixture('public', 'view');
+        $args = [...explode('/', $f->access), 'nested', 'image space.png'];
+        $file = block_exaport_get_authorized_file($f->context, 'view', $args);
+        $this->assertSame($f->file->get_contenthash(), $file->get_contenthash());
+        $this->assertFalse(block_exaport_get_authorized_file(\context_user::instance($f->recipient->id), 'view', $args));
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, 'id/' . $f->owner->id . '-' . $f->viewid));
+
+        // The file is still in storage, but neither a similar name nor plain text grants access.
+        $description = '<img src="@@PLUGINFILE@@/nested/image%20space.png.bak"> <p>@@PLUGINFILE@@/nested/image%20space.png</p>';
+        $DB->set_field('block_exaportview', 'description', $description, ['id' => $f->viewid]);
+        $this->assertFalse(block_exaport_get_authorized_file($f->context, 'view', $args));
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
+    }
+
+    public function test_description_does_not_send_the_grant_to_other_sites_or_the_printed_document(): void {
+        global $DB;
+        $f = $this->fixture('email', 'view');
+        $view = $DB->get_record('block_exaportview', ['id' => $f->viewid]);
+        $view->description .= '<img src="https://example.org/other.png" alt="External">' .
+            '<a href="https://example.org/link">Read more</a>';
+        $html = view_helper::format_description($view, $f->access);
+        $this->assertStringContainsString('src="https://example.org/other.png"', $html);
+        $this->assertStringContainsString('href="https://example.org/link"', $html);
+
+        $pdf = new collection_pdf(collection_pdf_settings::normalise(['showmetadata' => 0]), $f->access);
+        $document = $pdf->prepare('Cover', $html, [[]], [100], $f->owner);
+        $this->assertStringContainsString('data:image/png;base64,', $document['headerhtml']);
+        $this->assertStringNotContainsString($f->access, $document['headerhtml']);
+        $this->assertStringNotContainsString('other.png', $document['headerhtml']);
+    }
+
+    public function test_category_description_image_belongs_to_the_open_collection(): void {
+        $f = $this->fixture('category_public', 'view');
+        $other = new \moodle_url($f->url, ['viewid' => $f->viewid + 1]);
+        $this->assertFalse(block_exaport_get_pdf_image_file($other->out(false), $f->access));
+        unset($_GET['viewid']);
+        $this->assertFalse(block_exaport_get_pdf_image_file($f->url, $f->access));
     }
 
     public function test_known_collection_hash_cannot_authorise_another_owners_file(): void {

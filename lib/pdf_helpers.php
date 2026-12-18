@@ -50,6 +50,14 @@ function block_exaport_get_pdf_image_file(string $source, string $access): store
             if (array_slice($args, 0, count($prefix)) !== $prefix) {
                 return false;
             }
+        } else if ($filearea === 'view') {
+            if (array_slice($args, 0, count($viewargs)) !== $viewargs) {
+                return false;
+            }
+            // One public Category link can cover several Collections.
+            if ($viewargs[0] === 'category' && (int)$url->get_param('viewid') !== optional_param('viewid', 0, PARAM_INT)) {
+                return false;
+            }
         } else if (in_array($filearea, ['view_content', 'personal_information_view'], true)) {
             if (array_slice($args, 0, -1) !== $viewargs) {
                 return false;

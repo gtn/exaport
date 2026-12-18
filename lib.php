@@ -39,7 +39,7 @@ function block_exaport_pluginfile($course, $cm, $context, $filearea, $args, $for
         return false;
     }
 
-    $lifetime = in_array($filearea, ['category_icon', 'item_content_linked'], true) ? 0 : null;
+    $lifetime = in_array($filearea, ['category_icon', 'item_content_linked', 'view'], true) ? 0 : null;
     if (in_array($filearea, [
             'item_content_linked', 'item_content_file', 'item_content_text', 'item_file', 'item_iconfile',
     ], true)) {
@@ -239,6 +239,8 @@ function block_exaport_get_authorized_file(context $context, string $filearea, a
             $file = $fs->get_file(context_user::instance($item->userid)->id, 'block_exaport', $filearea, $item->id, '/', $filename);
 
             return $file;
+        case 'view':
+            return \block_exaport\view_helper::description_image_file($context, $args);
         case 'view_content':
             $filename = array_pop($args);
 

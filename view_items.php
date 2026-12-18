@@ -525,7 +525,9 @@ if ($isexternalreadonlymode) {
     }
     foreach ($views as $view) {
         // Read-only external view links: use the category hash access token so the ACL gate can resolve it.
-        $view->extern_view_url = $CFG->wwwroot . '/blocks/exaport/shared_view.php?access=category/' . $canonicalaccess . '&viewid=' . $view->id;
+        $view->extern_view_access = 'category/' . $canonicalaccess;
+        $view->extern_view_url = $CFG->wwwroot . '/blocks/exaport/shared_view.php?access=' .
+            $view->extern_view_access . '&viewid=' . $view->id;
     }
 }
 
@@ -1435,7 +1437,8 @@ function block_exaport_render_view_table_row(\stdClass $view, int $courseid, str
 
     $namecell = '<a href="' . s($viewurl) . '">' . format_string($view->name) . '</a>';
     if ($view->description) {
-        $namecell .= '<div class="exaport-details-preview">' . format_text($view->description, FORMAT_HTML) . '</div>';
+        $namecell .= '<div class="exaport-details-preview">' .
+            \block_exaport\view_helper::format_description($view, $view->extern_view_access ?? '') . '</div>';
     }
     $iconscell = '<span class="excomdos_listicons">' . $sharedicon;
     if ($type === 'mine') {

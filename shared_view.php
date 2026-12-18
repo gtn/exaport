@@ -61,7 +61,7 @@ try {
 }
 
 $collectiontitle = format_string($view->name, true, ['context' => $context]);
-$collectiondescription = format_text($view->description ?? '', FORMAT_HTML, ['context' => $context]);
+$collectiondescription = \block_exaport\view_helper::format_description($view, $access);
 $pdf = null;
 if ($preview || $download) {
     $PAGE->set_cacheable(false);

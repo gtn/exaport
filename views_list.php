@@ -119,7 +119,7 @@ if (!$views) {
             format_string($view->name) . "</a>";
         if ($view->description) {
             $table->data[$viewi]['name'] .= "<table width=\"98%\"><tr><td>" .
-                format_text($view->description, FORMAT_HTML) . "</td></tr></table>";
+                \block_exaport\view_helper::format_description($view) . "</td></tr></table>";
         }
 
         $table->data[$viewi]['timemodified'] = userdate($view->timemodified);

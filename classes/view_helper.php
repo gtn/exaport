@@ -28,6 +28,88 @@ defined('MOODLE_INTERNAL') || die();
 class view_helper {
 
     /**
+     * Find only images actually embedded in the current description. The editor file area
+     * can still contain files removed from the text, including on older Collections.
+     *
+     * @param string $html Stored description.
+     * @return array The description body and its image elements grouped by file path.
+     */
+    private static function description_images(string $html): array {
+        $doc = new \DOMDocument();
+        $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' .
+            clean_text($html, FORMAT_HTML) . '</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $images = [];
+        foreach ($doc->getElementsByTagName('img') as $image) {
+            $src = $image->getAttribute('src');
+            if (str_starts_with($src, '@@PLUGINFILE@@/')) {
+                $path = substr(parse_url($src, PHP_URL_PATH), strlen('@@PLUGINFILE@@'));
+                $images[rawurldecode($path)][] = $image;
+            }
+        }
+        return [$doc->getElementsByTagName('body')->item(0), $images];
+    }
+
+    /**
+     * Format the description for the editor, lists, Collection reader and both PDF outputs.
+     *
+     * @param \stdClass $view Collection record.
+     * @param string $access The reader's current grant, defaulting to internal Moodle access.
+     * @return string Formatted description.
+     */
+    public static function format_description(\stdClass $view, string $access = ''): string {
+        $html = $view->description ?? '';
+        if (str_contains($html, '@@PLUGINFILE@@/')) {
+            [$body, $images] = self::description_images($html);
+            $context = \context_user::instance($view->userid);
+            $access = $access ?: 'id/' . $view->userid . '-' . $view->id;
+            // Never append the sharing grant to external URLs or other author-supplied attributes.
+            foreach ($images as $path => $elements) {
+                $url = \moodle_url::make_pluginfile_url($context->id, 'block_exaport', 'view', null,
+                    '/' . $access . '/', substr($path, 1));
+                if (str_starts_with($access, 'category/')) {
+                    $url->param('viewid', $view->id);
+                }
+                foreach ($elements as $image) {
+                    $image->setAttribute('src', $url->out(false));
+                }
+            }
+            $html = '';
+            foreach ($body->childNodes as $child) {
+                $html .= $body->ownerDocument->saveHTML($child);
+            }
+        }
+        return format_text($html, FORMAT_HTML);
+    }
+
+    /**
+     * Resolve an embedded image using the same live sharing check as the Collection reader.
+     *
+     * @param \context $context Context in the pluginfile URL.
+     * @param array $args Collection access path followed by the image path.
+     * @return \stored_file|false
+     */
+    public static function description_image_file(\context $context, array $args): \stored_file|false {
+        if ($context->contextlevel !== CONTEXT_USER || !$args) {
+            return false;
+        }
+        // Category links use category/hash/token plus viewid. All other grants have two segments.
+        $access = implode('/', array_splice($args, 0, $args[0] === 'category' ? 3 : 2));
+        $view = block_exaport_get_view_from_access($access);
+        if (!$view || (int)$view->userid !== (int)$context->instanceid || !$args) {
+            return false;
+        }
+        $filename = array_pop($args);
+        $filepath = '/' . ($args ? implode('/', $args) . '/' : '');
+        $file = get_file_storage()->get_file($context->id, 'block_exaport', 'view', $view->id, $filepath, $filename);
+        if (!$file || $file->is_directory() || $file->is_external_file()) {
+            return false;
+        }
+        [, $images] = self::description_images($view->description ?? '');
+        $path = $file->get_filepath() . $file->get_filename();
+        return isset($images[$path]) && $file->is_valid_image() ? $file : false;
+    }
+
+    /**
      * Return the view ids that are reachable by $userid via category-based sharing.
      *
      * A view is reachable if it is assigned (via block_exaportviewcate) to any category

@@ -948,6 +948,7 @@ class externallib extends external_api {
         ], '*', MUST_EXIST);
 
         $DB->delete_records("block_exaportview", array("id" => $id));
+        get_file_storage()->delete_area_files(context_user::instance($USER->id)->id, 'block_exaport', 'view', $id);
 
         $DB->delete_records("block_exaportviewblock", array("viewid" => $id));
 

@@ -483,7 +483,7 @@ function block_exaport_output_fragment_blockedit($args) {
             $options['context'] = $context;
             $options['return_types'] = FILE_INTERNAL;
             $image = initialise_filepicker((object)[
-                'accepted_types' => ['web_image'], 'return_types' => FILE_INTERNAL, 'context' => $context,
+                'accepted_types' => ['optimised_image'], 'return_types' => FILE_INTERNAL, 'context' => $context,
                 'env' => 'filepicker',
             ]);
             $image->context = $context;

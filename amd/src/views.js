@@ -229,7 +229,6 @@ define(['jquery',
       data.block_title = strip_tags($('#block_title').val());
       data.text = getEditorContent('id_block_text');
       item.data('portfolio', data);
-      generateItem('update', $(item));
     },
 
     item: function (id, item) {
@@ -984,7 +983,7 @@ define(['jquery',
     updateBlockData();
   }
 
-  function saveBlockData(submitter) {
+  function saveBlockData(submitter, textEditor) {
     // Ensure the hidden blocks input reflects the current DOM state.
     updateBlockData();
 
@@ -995,7 +994,7 @@ define(['jquery',
       data.push({name: 'clicked_button', value: submitter.name});
     }
     showPreloadinator($('#view-preview'), '', true);
-    $.ajax({
+    return $.ajax({
       url: document.location.href,
       type: 'POST',
       data: data,
@@ -1006,6 +1005,10 @@ define(['jquery',
           hidePreloadinator($('#view-preview'), '');
           require(['core/notification'], function(Notification) { Notification.alert('', data.error); });
           return;
+        }
+        if (textEditor && textEditor === blockEditCtx) {
+          textEditor.saved = true;
+          blockEditModal.hide();
         }
         $('form :input[name=blocks]').val(data.blocks);
         exaportViewEdit.resetViewContent();
@@ -1071,8 +1074,19 @@ define(['jquery',
         var ctx = blockEditCtx;
         var submitter = e.originalEvent.submitter;
         var handler = formSubmitHandlers[ctx.blockType];
+        var original = ctx.item.data('portfolio');
         if (handler) {
           handler(ctx.itemId, ctx.item);
+        }
+        if (ctx.blockType === 'text' && !templateContext) {
+          // Keep the text editable on validation errors. Only the request needs the proposed changes.
+          var buttons = $(this).find(':submit').prop('disabled', true);
+          saveBlockData(submitter, ctx).always(function () {
+            buttons.prop('disabled', false);
+          });
+          ctx.item.data('portfolio', original || null);
+          updateBlockData();
+          return;
         }
         ctx.saved = true;
         blockEditModal.hide();

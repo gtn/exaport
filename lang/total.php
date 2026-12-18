@@ -4392,8 +4392,8 @@ return [
         'Choose <strong>“+”</strong>, then <strong>“File”</strong>. Upload your document and choose <strong>“Apply”</strong> to return to this form. Choose <strong>“Save and close”</strong> to save the page and its content.',
     ],
     'itemeditorimagesonly' => [
-        'Laden Sie ein JPEG-, PNG-, GIF- oder WebP-Bild hoch. Verwenden Sie für andere Dateien einen Dateiblock.',
-        'Upload a JPEG, PNG, GIF or WebP image. Use a File block for other files.',
+        'Laden Sie ein JPEG-, PNG-, GIF- oder WebP-Bild hoch. Verwenden Sie für andere Dateien einen Dateiblock auf einer Seite.',
+        'Upload a JPEG, PNG, GIF or WebP image. For other files, use a File block on a Page.',
     ],
     'itemeditorinvalid' => [
         'Einige Änderungen an der Seite fehlen oder sind ungültig. Ihre Änderungen wurden nicht gespeichert.',

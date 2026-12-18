@@ -323,6 +323,57 @@ final class view_sharing_test extends \advanced_testcase {
         $this->assertEmpty($view, 'View without category grant must not be accessible');
     }
 
+    public function test_text_block_uploads_are_images_even_in_a_shared_draft(): void {
+        global $CFG;
+        $this->setUser($this->owner);
+        $viewid = $this->create_view($this->owner);
+        $draftid = file_get_unused_draft_itemid();
+        $draft = ['contextid' => \context_user::instance($this->owner->id)->id, 'component' => 'user',
+            'filearea' => 'draft', 'itemid' => $draftid, 'filepath' => '/'];
+        $fs = get_file_storage();
+        $fs->create_file_from_pathname($draft + ['filename' => 'photo.png'], $CFG->dirroot . '/pix/moodlelogo.png');
+        $fs->create_file_from_string($draft + ['filename' => 'fake.png'], 'Not an image');
+        $profile = $fs->create_file_from_string($draft + ['filename' => 'profile.pdf'], 'Existing profile document');
+        // Previously saved in the shared file area, but never linked from a Text block.
+        $fs->create_file_from_storedfile(['component' => 'block_exaport', 'filearea' => 'view_content',
+            'itemid' => $viewid], $profile);
+        $url = \moodle_url::make_draftfile_url($draftid, '/', 'photo.png')->out(false);
+        $blocks = [
+            ['type' => 'personal_information', 'text' => '<a href="@@PLUGINFILE@@/profile.pdf">Profile</a>'],
+            ['type' => 'text', 'text' => '<img src="' . $url . '">'],
+        ];
+        $this->assertTrue(view_helper::valid_text_block_files($viewid, $draftid,
+            json_encode($blocks, JSON_UNESCAPED_SLASHES)));
+        $blocks[1]['text'] = '<img src="' . str_replace('photo.png', 'fake.png', $url) . '">';
+        $this->assertFalse(view_helper::valid_text_block_files($viewid, $draftid,
+            json_encode($blocks, JSON_UNESCAPED_SLASHES)));
+        $blocks[1]['text'] = $blocks[0]['text'];
+        $this->assertFalse(view_helper::valid_text_block_files($viewid, $draftid,
+            json_encode($blocks, JSON_UNESCAPED_SLASHES)));
+    }
+
+    public function test_existing_text_block_media_can_be_kept_but_not_replaced_with_another_non_image(): void {
+        global $DB;
+        $this->setUser($this->owner);
+        $viewid = $this->create_view($this->owner);
+        $contextid = \context_user::instance($this->owner->id)->id;
+        $text = '<audio controls><source src="@@PLUGINFILE@@/audio/voice.mp3"></audio>';
+        $block = ['viewid' => $viewid, 'type' => 'text', 'text' => $text, 'positionx' => 1, 'positiony' => 1];
+        $DB->insert_record('block_exaportviewblock', $block);
+        $file = ['contextid' => $contextid, 'filepath' => '/audio/', 'filename' => 'voice.mp3'];
+        $fs = get_file_storage();
+        $fs->create_file_from_string($file + ['component' => 'block_exaport', 'filearea' => 'view_content',
+            'itemid' => $viewid], 'Original');
+        $draftid = 0;
+        file_prepare_draft_area($draftid, $contextid, 'block_exaport', 'view_content', $viewid, ['subdirs' => true]);
+        $block['text'] .= '<p>Edited text</p>';
+        $blocks = json_encode([$block]);
+        $this->assertTrue(view_helper::valid_text_block_files($viewid, $draftid, $blocks));
+        $fs->get_file($contextid, 'user', 'draft', $draftid, '/audio/', 'voice.mp3')->delete();
+        $fs->create_file_from_string($file + ['component' => 'user', 'filearea' => 'draft', 'itemid' => $draftid], 'Changed');
+        $this->assertFalse(view_helper::valid_text_block_files($viewid, $draftid, $blocks));
+    }
+
     public function test_view_url_rewrite_skips_unsaved_collection(): void {
         global $DB;
 

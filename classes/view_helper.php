@@ -57,6 +57,52 @@ class view_helper {
         return [$doc->getElementsByTagName('body')->item(0), $files];
     }
 
+    /** Only Text blocks are subject to the image policy. Personal Information uses the same draft. */
+    private static function text_file_paths(array $blocks): array {
+        $paths = [];
+        foreach ($blocks as $block) {
+            if (($block->type ?? '') === 'text' && str_contains($block->text ?? '', '@@PLUGINFILE@@/')) {
+                [, $files] = self::editor_files($block->text, 'view_content');
+                $paths += array_fill_keys(array_keys($files), true);
+            }
+        }
+        return $paths;
+    }
+
+    /** Check the submitted Collection Text blocks before saving files, updating blocks or notifying readers. */
+    public static function valid_text_block_files(int $viewid, int $draftid, string $blocks): bool {
+        global $DB, $USER;
+
+        $blocks = json_decode(file_rewrite_urls_to_pluginfile($blocks, $draftid));
+        if (!is_array($blocks) && !is_object($blocks)) {
+            throw new \invalid_parameter_exception('Invalid Collection blocks');
+        }
+        $paths = self::text_file_paths((array)$blocks);
+        if (!$paths) {
+            return true;
+        }
+        $contextid = \context_user::instance($USER->id)->id;
+        $fs = get_file_storage();
+        foreach ($fs->get_area_files($contextid, 'user', 'draft', $draftid, 'id', false) as $file) {
+            $path = $file->get_filepath() . $file->get_filename();
+            if (!isset($paths[$path]) || block_exaport_is_valid_text_block_image($file)) {
+                continue;
+            }
+            // Legacy links and media must already belong to a Text block at the same path with unchanged contents.
+            $original = $fs->get_file($contextid, 'block_exaport', 'view_content', $viewid,
+                $file->get_filepath(), $file->get_filename());
+            if (!$original || block_exaport_text_block_file_key($original) !== block_exaport_text_block_file_key($file)) {
+                return false;
+            }
+            $oldpaths ??= self::text_file_paths($DB->get_records('block_exaportviewblock',
+                ['viewid' => $viewid, 'type' => 'text'], '', 'id, type, text'));
+            if (!isset($oldpaths[$path])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Format the description for the editor, lists, Collection reader and both PDF outputs.
      *

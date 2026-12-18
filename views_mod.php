@@ -382,6 +382,23 @@ if ($editform->is_cancelled()) {
 } else if ($editform->no_submit_button_pressed()) {
     die("nosubmitbutton");
 } else if ($formview = $editform->get_data()) {
+    if ($type === 'content') {
+        $view->draft_itemid = required_param('draft_itemid', PARAM_INT);
+        if (!$view->id || $view->draft_itemid <= 0 || !isset($formview->blocks)) {
+            throw new invalid_parameter_exception('Invalid Collection content draft');
+        }
+        // Moodle also merges pasted files on save. Check the same draft before updating the Collection or notifying readers.
+        $formview->blocks = file_merge_draft_areas($view->draft_itemid, context_user::instance($USER->id)->id,
+            $formview->blocks, false);
+        if (!\block_exaport\view_helper::valid_text_block_files($view->id, $view->draft_itemid, $formview->blocks)) {
+            $error = get_string('itemeditorimagesonly', 'block_exaport');
+            if (optional_param('ajax', 0, PARAM_INT)) {
+                echo json_encode(['error' => $error]);
+                exit;
+            }
+            redirect($returnurl, $error, null, \core\output\notification::NOTIFY_ERROR);
+        }
+    }
     if ($type === 'share') {
         block_exaport_require_loaded_share_selection(
             (bool)optional_param('shareenabled', 0, PARAM_INT) && (bool)optional_param('internaccess', 0, PARAM_INT),
@@ -511,8 +528,6 @@ if ($editform->is_cancelled()) {
 
             try {
                 // Add blocks.
-                // Keep the same draft for the canvas and any blocks reopened after an AJAX save.
-                $view->draft_itemid = required_param('draft_itemid', PARAM_INT);
                 $blocks = file_save_draft_area_files($view->draft_itemid, context_user::instance($USER->id)->id,
                     'block_exaport', 'view_content', $view->id,
                     array('trusttext' => true, 'subdirs' => true, 'maxfiles' => 99, 'context' => context_user::instance($USER->id),

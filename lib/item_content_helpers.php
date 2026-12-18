@@ -784,6 +784,20 @@ function block_exaport_item_content_file_options(?stdClass $item = null, ?stdCla
         'maxbytes' => $CFG->block_exaport_max_uploadfile_size, 'accepted_types' => '*'];
 }
 
+/** New uploads in Page and Collection Text blocks must be local raster images. */
+function block_exaport_is_valid_text_block_image(stored_file $file): bool {
+    return !$file->is_external_file()
+        && file_extension_in_typegroup($file->get_filename(), 'optimised_image')
+        && mimeinfo('type', $file->get_filename()) === $file->get_mimetype()
+        && $file->is_valid_image();
+}
+
+/** Match retained Text block attachments by path and contents without fetching repository aliases. */
+function block_exaport_text_block_file_key(stored_file $file): string {
+    $source = $file->is_external_file() ? 'ref:' . $file->get_referencefileid() : $file->get_contenthash();
+    return $file->get_filepath() . $file->get_filename() . ':' . $source;
+}
+
 /**
  * Validate uploads for a File block or the inline images of a Text block.
  *
@@ -830,13 +844,8 @@ function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdC
     $existingbytes = 0;
     $retained = [];
     // Imported Text blocks can contain other media. Retain them only at the original path.
-    $filekey = static function(stored_file $file) use ($inlineimages): string {
-        if (!$inlineimages) {
-            return $file->get_contenthash();
-        }
-        $source = $file->is_external_file() ? 'ref:' . $file->get_referencefileid() : $file->get_contenthash();
-        return $file->get_filepath() . $file->get_filename() . ':' . $source;
-    };
+    $filekey = static fn(stored_file $file): string =>
+        $inlineimages ? block_exaport_text_block_file_key($file) : $file->get_contenthash();
     foreach ($existingfiles as $file) {
         $existingbytes += $file->get_filesize();
         $hash = $filekey($file);
@@ -879,9 +888,7 @@ function block_exaport_item_content_file_submission_error(?stdClass $item, ?stdC
             $retained[$hash]--;
             continue;
         }
-        if ($inlineimages && ($file->is_external_file() ||
-                !file_extension_in_typegroup($file->get_filename(), 'optimised_image') ||
-                mimeinfo('type', $file->get_filename()) !== $file->get_mimetype() || !$file->is_valid_image())) {
+        if ($inlineimages && !block_exaport_is_valid_text_block_image($file)) {
             return ['itemeditorimagesonly', 'block_exaport', null];
         }
         $usermaxbytes = get_user_max_upload_file_size($ownercontext, $options['maxbytes'], 0, 0,

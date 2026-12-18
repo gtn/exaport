@@ -1259,7 +1259,7 @@ $string['uploadtour_content_content'] = 'Use <strong>“Content”</strong> for 
 $string['uploadtour_file_title'] = 'Upload a document';
 $string['uploadtour_file_content'] = 'Choose <strong>“+”</strong>, then <strong>“File”</strong>. Upload your document and choose <strong>“Apply”</strong> to return to this form. Choose <strong>“Save and close”</strong> to save the page and its content.';
 
-$string['itemeditorimagesonly'] = 'Upload a JPEG, PNG, GIF or WebP image. Use a File block for other files.';
+$string['itemeditorimagesonly'] = 'Upload a JPEG, PNG, GIF or WebP image. For other files, use a File block on a Page.';
 $string['itemeditorinvalid'] = 'Some page changes are missing or invalid. Your changes have not been saved.';
 $string['itemeditorpendinghint'] = 'Saving your changes';
 $string['itemeditorlocked'] = 'This page can no longer be edited. Your pending changes are shown below, but nothing has been saved.';

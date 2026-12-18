@@ -259,30 +259,35 @@ class item_content_blocks implements renderable, templatable {
             // Short photo captions stay on the same printed page as the image.
             $photo = count($files) === 1 && !empty($files[0]['isimage']) && $block['title'] !== ''
                 && $block['content'] === '' && empty($block['linkurl']);
-            $tag = $photo ? 'figure' : 'div';
-            $html .= \html_writer::start_tag($tag, ['class' => 'exaport-item-content-pdf']);
+            // TCPDF adds a blank line for each nested wrapper. Only group a caption with its photo.
+            if ($photo) {
+                $html .= \html_writer::start_tag('figure', ['class' => 'exaport-item-content-pdf']);
+            }
             if ($block['title'] !== '') {
                 $html .= \html_writer::tag('h4', s($block['title']));
             }
             if ($block['content'] !== '') {
-                $html .= \html_writer::div($block['content']);
+                $html .= $block['title'] !== '' ? $block['content'] : \html_writer::div($block['content']);
             }
             if (!empty($block['linkurl'])) {
                 $html .= \html_writer::div(\html_writer::link($block['linkurl'], s($block['linkurl'])));
             }
             foreach ($files as $file) {
                 if ($file['isimage']) {
-                    $html .= \html_writer::div(\html_writer::empty_tag('img', [
+                    $image = \html_writer::empty_tag('img', [
                         'src' => $file['url'],
                         'alt' => $file['name'],
                         'class' => 'exaport-item-content-thumbnail',
-                    ]));
+                    ]);
+                    $html .= $photo ? $image : \html_writer::div($image);
                 } else {
                     $name = $attachmentlink ? $attachmentlink($file['url'], $file['name']) : s($file['name']);
                     $html .= \html_writer::div($name . ' (' . s($file['size']) . ')', 'exaport-item-content-file');
                 }
             }
-            $html .= \html_writer::end_tag($tag);
+            if ($photo) {
+                $html .= \html_writer::end_tag('figure');
+            }
         }
         return $html;
     }

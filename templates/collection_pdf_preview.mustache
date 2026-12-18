@@ -20,9 +20,24 @@
             {{{settingsform}}}
         </details>
     {{/settingsform}}
-    <div class="exaport-collection-pdf-scroll border rounded shadow-sm mb-4">
+    <div class="exaport-collection-pdf-scroll mb-4">
         <article class="exaport-collection-pdf-paper" style="{{paper.style}}">
-            {{{documenthtml}}}
+            {{#document}}
+                <div class="exaport-collection mx-auto" style="width: {{width}}mm; --exaport-pdf-inset: {{inset}}mm;">
+                    <header class="exaport-collection-heading">{{{headerhtml}}}</header>
+                    <div class="exaport-collection-pdf-content">
+                        {{#columns}}
+                            <div class="exaport-collection-pdf-column"
+                                 style="width: {{width}}mm; --exaport-pdf-padding: {{padding}}mm;">
+                                {{#blocks}}
+                                    {{#headline}}{{{html}}}{{/headline}}
+                                    {{^headline}}<div class="exaport-collection-pdf-card">{{{html}}}</div>{{/headline}}
+                                {{/blocks}}
+                            </div>
+                        {{/columns}}
+                    </div>
+                </div>
+            {{/document}}
         </article>
     </div>
 </div>

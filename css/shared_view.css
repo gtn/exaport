@@ -1,33 +1,79 @@
-#exaport #view {
+.exaport-collection {
     --exaport-accent: var(--bs-primary, var(--primary, #0f6cbf));
+    --exaport-divider: 1px solid var(--bs-border-color, #e1e6eb);
     container-type: inline-size;
+    border: 1px solid var(--bs-border-color, #cfd7e0);
+    border-radius: var(--bs-border-radius-lg, .75rem);
 }
 
-#exaport #view .table_layout {
+.exaport-collection > .exaport-collection-heading {
+    padding: .875rem 1.125rem;
+    background: var(--bs-tertiary-bg, #f7f9fb);
+    border-bottom: var(--exaport-divider);
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+}
+
+#exaport #view.exaport-collection {
+    margin-top: 1.5rem;
+}
+
+#exaport #view > .exaport-collection-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+#exaport .exaport-collection-intro {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+#exaport .exaport-collection-description {
+    overflow: auto;
+}
+
+#exaport .exaport-collection-description > :last-child {
+    margin-bottom: 0;
+}
+
+#exaport .exaport-collection .table_layout {
     display: grid;
     grid-template-columns: var(--exaport-columns);
-    gap: 1.5rem;
+}
+
+#exaport .exaport-collection .view-column {
+    min-width: 0;
+    padding: 1rem min(5%, 1.125rem) .375rem;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+}
+
+#exaport .view-column + .view-column {
+    border-inline-start: var(--exaport-divider);
 }
 
 @container (max-width: 46rem) {
-    #exaport #view .table_layout {
+    #exaport .exaport-collection .table_layout {
         grid-template-columns: 1fr;
     }
 
     #exaport #view .view-column:empty {
         display: none;
     }
+
+    #exaport .view-column + .view-column {
+        border-inline-start: 0;
+    }
+
+    #exaport .portfolioDesignBlocks + .portfolioDesignBlocks,
+    #exaport #view .view-column:not(:empty) ~ .view-column {
+        border-top: var(--exaport-divider);
+    }
 }
 
-#exaport #view .view-column {
-    min-width: 0;
-    hyphens: auto;
-    overflow-wrap: anywhere;
-}
-
-#exaport #view .view-item,
-#exaport #view .view-personal-information,
-#exaport #view .view-cv-information {
+#exaport .exaport-collection :is(.view-item, .view-text, .view-personal-information, .view-cv-information) {
     border: 1px solid var(--bs-border-color, #dee2e6);
     border-radius: var(--bs-border-radius, .5rem);
     padding: 1rem;
@@ -42,26 +88,26 @@
     display: block;
 }
 
-#exaport #view .header,
-#exaport #view .view-item-header {
+#exaport .exaport-collection .header,
+#exaport .exaport-collection .view-item-header {
     font-size: 1.125em;
     font-weight: 600;
     line-height: 1.35;
 }
 
-#exaport #view .header:not(:empty) {
+#exaport .exaport-collection .header:not(:empty) {
     margin-bottom: .75rem;
 }
 
-#exaport #view .view-header {
+#exaport .exaport-collection .view-header {
     font-size: 1.25rem;
     border-inline-start: .2rem solid var(--exaport-accent);
     padding-inline-start: .65rem;
 }
 
-#exaport #view .view-text {
-    margin-bottom: 1rem;
-    overflow: auto;
+#exaport #view .view-text > :last-child,
+#exaport #view .view-text > :last-child > :last-child {
+    margin-bottom: 0;
 }
 
 #exaport #view .view-item {
@@ -82,46 +128,46 @@
 }
 
 /* The Page already provides the frame for its embedded content. */
-#exaport #view .exaport-item-content-section {
+#exaport .exaport-collection .exaport-item-content-section {
     margin-top: .75rem;
     padding: 0;
     border: 0;
 }
 
 /* Remove the shared template's Bootstrap separators at the edges of a Page. */
-#exaport #view .exaport-item-content-rows {
+#exaport .exaport-collection .exaport-item-content-rows {
     border-top: 0 !important;
 }
 
-#exaport #view .exaport-item-content-row:first-child {
+#exaport .exaport-collection .exaport-item-content-row:first-child {
     padding-top: 0 !important;
 }
 
-#exaport #view .exaport-item-content-row:last-child {
+#exaport .exaport-collection .exaport-item-content-row:last-child {
     padding-bottom: 0 !important;
     border-bottom: 0 !important;
 }
 
-#exaport #view .exaport-item-content-preview > :last-child {
+#exaport .exaport-collection .exaport-item-content-preview > :last-child {
     margin-bottom: 0;
 }
 
-#exaport #view .exaport-item-content-icon {
+#exaport .exaport-collection .exaport-item-content-icon {
     display: none;
 }
 
-#exaport #view .exaport-item-content-row .gap-2,
-#exaport #view .exaport-item-content-files {
+#exaport .exaport-collection .exaport-item-content-row .gap-2,
+#exaport .exaport-collection .exaport-item-content-files {
     gap: .5rem;
 }
 
-#exaport #view .exaport-item-content-file,
-#exaport #view .exaport-item-content-row > .flex-grow-1 {
+#exaport .exaport-collection .exaport-item-content-file,
+#exaport .exaport-collection .exaport-item-content-row > .flex-grow-1 {
     min-width: 0;
     max-width: 100%;
 }
 
-#exaport #view .exaport-item-content-thumbnail {
+#exaport .exaport-collection .exaport-item-content-thumbnail {
     width: auto;
     height: auto;
     max-height: 20rem;
@@ -129,7 +175,7 @@
     border-radius: var(--bs-border-radius, .5rem);
 }
 
-#exaport #view :is(img, video, audio, iframe) {
+#exaport .exaport-collection :is(img, video, audio, iframe) {
     max-width: 100%;
 }
 
@@ -158,40 +204,72 @@
     }
 }
 
-.exaport-collection-pdf-paper .exaport-collection-pdf-table {
-    table-layout: fixed;
-    border-collapse: collapse;
-}
-
-/* The layout table is just a grid. Leave tables in the actual content alone. */
-.exaport-collection-pdf-paper .exaport-collection-pdf-table,
-.exaport-collection-pdf-table > tbody > tr > td {
-    border: 0;
-    padding: 0;
-}
-
 .exaport-collection-pdf-paper :is(h1, h2, h3, h4, h5, h6) {
     font-family: inherit;
     line-height: inherit;
-    margin: 1em 0 .4em;
+    margin: 1em 0 .65em;
 }
 
-.exaport-collection-pdf-paper h1,
-.exaport-collection-pdf-table > tbody > tr > td > :first-child {
+.exaport-collection-pdf-paper .exaport-collection-heading {
+    padding: var(--exaport-pdf-inset) calc(2 * var(--exaport-pdf-inset));
+    background: #f7f9fb;
+    color: #475569;
+}
+
+.exaport-collection-pdf-paper .exaport-collection-heading h1 {
+    margin: 0 0 .3em;
+}
+
+.exaport-collection-pdf-paper .exaport-collection-heading p {
+    margin: .25em 0 0;
+}
+
+/* Preserve the printed column sizes even on a narrow screen. */
+.exaport-collection-pdf-content {
+    display: flex;
+    padding-inline: var(--exaport-pdf-inset);
+}
+
+.exaport-collection-pdf-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--exaport-pdf-inset);
+    min-width: 0;
+    padding: var(--exaport-pdf-inset);
+}
+
+.exaport-collection-pdf-column + .exaport-collection-pdf-column {
+    border-inline-start: var(--exaport-divider);
+}
+
+.exaport-collection-pdf-column > h2 {
+    margin: 0;
+    border-inline-start: .8mm solid #0f6cbf;
+    padding-inline-start: var(--exaport-pdf-padding);
+}
+
+.exaport-collection-pdf-card {
+    border: 1px solid #dee2e6;
+    border-radius: .5em;
+    padding: var(--exaport-pdf-padding);
+    overflow: auto;
+}
+
+.exaport-collection-pdf-card :is(h2, h3):first-child {
     margin-top: 0;
-}
-
-.exaport-collection-pdf-paper > hr {
-    border: 0;
-    border-top: 1px solid #cbd5e1;
-    margin: .75em 0 1.75em;
-    opacity: 1;
 }
 
 .exaport-collection-pdf-paper p {
     margin: 0 0 .5em;
 }
 
+.exaport-collection-pdf-content :is(h3, p):last-child {
+    margin-bottom: 0;
+}
+
 .exaport-collection-pdf-paper img {
     max-width: 100%;
+    /* A narrow card can shrink the inline print width. Preserve the image proportions. */
+    height: auto !important;
+    border-radius: 1.3mm;
 }

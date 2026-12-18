@@ -61,6 +61,7 @@ try {
 }
 
 $collectiontitle = format_string($view->name, true, ['context' => $context]);
+$collectiondescription = format_text($view->description ?? '', FORMAT_HTML, ['context' => $context]);
 $pdf = null;
 if ($preview || $download) {
     $PAGE->set_cacheable(false);
@@ -88,11 +89,6 @@ if ($preview || $download) {
         echo block_exaport_wrapperdivstart();
     }
     echo block_exaport_get_view_layout_style_from_settings($view, 'shared_view');
-    $previewlink = html_writer::link($previewurl,
-        $OUTPUT->pix_icon('t/preview', '') . get_string('collection_pdf_preview', 'block_exaport'),
-        ['class' => 'btn btn-secondary']);
-    echo html_writer::div(html_writer::tag('h2', $collectiontitle, ['class' => 'mb-0 text-break']) . $previewlink,
-        'd-flex align-items-center justify-content-between flex-wrap gap-2 my-4');
 }
 
 // Keep empty columns in their original positions, including when a borrowed Page is no longer shared.
@@ -108,10 +104,13 @@ if (array_intersect(['cv_information', 'cv_group'], $blocktypes)) {
 }
 
 $heading = static function(string $title, string $class = 'header') use ($pdf): string {
+    if ($title === '') {
+        return '';
+    }
     // The Collection editor saves escaped block titles, while templates can supply plain text.
     $title = s(htmlspecialchars_decode($title, ENT_QUOTES));
     if ($pdf) {
-        return $title === '' ? '' : html_writer::tag('h3', $title);
+        return html_writer::tag('h3', $title);
     }
     return html_writer::div(nl2br($title), $class);
 };
@@ -171,7 +170,7 @@ foreach ($blocks as $block) {
             // the normal cleaning pass.
             $intro = format_text($intro, FORMAT_HTML);
             if (trim($intro) !== '') {
-                $blockcontent .= html_writer::div($intro, 'view-item-text');
+                $blockcontent .= $pdf ? $intro : html_writer::div($intro, 'view-item-text');
             }
 
             // Structured blocks coexist with unrelated parent metadata.
@@ -609,15 +608,19 @@ foreach ($blocks as $block) {
             // Text.
             $blockcontent = $heading($block->block_title ?? '');
             if (trim($block->text ?? '') !== '') {
-                $blockcontent .= html_writer::div($block->text, 'view-text');
+                $blockcontent .= $pdf ? $block->text : html_writer::div($block->text);
+            }
+            if (!$pdf && $blockcontent !== '') {
+                $blockcontent = html_writer::div($blockcontent, 'view-text');
             }
     }
-    $columns[$block->positionx][] = $blockcontent;
+    $columns[$block->positionx][] = $pdf
+        ? ['html' => $blockcontent, 'headline' => $block->type === 'headline']
+        : $blockcontent;
 }
 
 if ($pdf) {
-    $description = format_text($view->description ?? '', FORMAT_HTML, ['context' => $context]);
-    $document = $pdf->prepare($collectiontitle, $description, array_values($columns), $weights, $user);
+    $document = $pdf->prepare($collectiontitle, $collectiondescription, array_values($columns), $weights, $user);
     if ($download) {
         $pdf->download($collectiontitle, $document);
     }
@@ -631,19 +634,17 @@ if ($pdf) {
         'collectionurl' => $collectionurl->out(false),
         'downloadurl' => (new moodle_url($collectionurl, ['aspdf' => 1]))->out(false),
         'settingsform' => $form?->render(),
-        'documenthtml' => implode('', $document),
+        'document' => $document,
         'paper' => $pdf->preview_paper(),
     ]);
 } else {
-    $cells = '';
-    foreach ($columns as $index => $blocks) {
-        $cells .= html_writer::div(implode('', $blocks), 'view-column td' . $index);
-    }
-    // Share the print layout's column proportions, allowing narrow screens to stack the columns.
-    $grid = html_writer::div($cells, 'table_layout layout' . $view->layout, [
-        'style' => '--exaport-columns: ' . implode('fr ', $weights) . 'fr',
-    ]);
-    echo html_writer::div($grid, '', ['id' => 'view']);
+    echo $PAGE->get_renderer('block_exaport')->view_content_canvas(
+        (int)$view->layout,
+        $columns,
+        $collectiontitle,
+        $collectiondescription,
+        $previewurl
+    );
     echo block_exaport_wrapperdivend();
 }
 echo $OUTPUT->footer();

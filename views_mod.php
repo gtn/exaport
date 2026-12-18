@@ -787,6 +787,9 @@ if (file_exists($tinylibpath)) {
 }
 
 $PAGE->requires->css('/blocks/exaport/css/blocks.css');
+if ($type === 'content') {
+    $PAGE->requires->css('/blocks/exaport/css/shared_view.css');
+}
 
 block_exaport_print_header('views', $type);
 
@@ -804,7 +807,7 @@ $translations = array(
     'internalaccessgroups', 'grouptitle', 'membercount', 'nogroupsfound',
     'view_specialitem_headline', 'view_specialitem_headline_defaulttext', 'view_specialitem_text', 'view_specialitem_media',
     'view_specialitem_badge', 'view_specialitem_text_defaulttext',
-    'viewitem', 'comments', 'category', 'link', 'type', 'personalinformation',
+    'viewitem', 'edit', 'category', 'personalinformation',
     'cvinformation', 'cvgroup', 'cofigureblock_cvinfo_education_history', 'cofigureblock_cvinfo_employment_history',
     'cofigureblock_cvinfo_certif', 'cofigureblock_cvinfo_public', 'cofigureblock_cvinfo_mbrship',
     'cofigureblock_cvinfo_goals', 'cofigureblock_cvinfo_skills', 'cofigureblock_cvinfo_interests', 'cofigureblock_cvinfo_cover',
@@ -928,15 +931,6 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         // View data form.
         echo '<div id="blocktype-list">';
 
-        // Preview button.
-        echo '<div style="float: right;">
-            <a target="_blank"
-                title="' . block_exaport_get_string('view_preview_help_title') . '"
-                id="preview_link"
-                data-help="' . block_exaport_get_string('view_preview_help') . '"
-                href="' . s($CFG->wwwroot . '/blocks/exaport/shared_view.php?courseid=' . $courseid . '&access=id/' . $USER->id . '-' . $view->id) . '">'
-            . block_exaport_fontawesome_icon('eye', 'regular', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-view-icon'])
-            . '</a></div>';
         $profileurl = new moodle_url('/user/profile.php');
         $cvurl = new moodle_url('/blocks/exaport/resume.php', ['courseid' => $courseid]);
         $itemsurl = new moodle_url('/blocks/exaport/view_items.php', ['courseid' => $courseid]);
@@ -945,7 +939,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
             id="personal_information_adder"
             data-help="' . block_exaport_get_string('personalinformation_help', $profileurl->out()) . '">
         <div class="blocktype" style="position: relative;"><a href="#">'
-            . block_exaport_fontawesome_icon('id-card', 'regular', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-adder-icon'])
+            . block_exaport_fontawesome_icon('id-card', 'regular', null, iconContainerClasses: ['exaport-view-block-adder-icon'])
             //            .'<img width="73" height="61" alt="Preview" src="'.$CFG->wwwroot.'/blocks/exaport/pix/personal_info.png" />'
             . '<h4 class="blocktype-title js-hidden">' . block_exaport_get_string('personalinformation') . '</h4>
             <div class="blocktype-description js-hidden">' . block_exaport_get_string('personalinformation') . '</div>
@@ -955,7 +949,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         id="cv_information_adder"
         data-help="' . block_exaport_get_string('cvinformation_help', $cvurl->out()) . '" >
         <div class="blocktype" style="position: relative;"><a href="#">'
-            . block_exaport_fontawesome_icon('address-book', 'regular', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-adder-icon'])
+            . block_exaport_fontawesome_icon('address-book', 'regular', null, iconContainerClasses: ['exaport-view-block-adder-icon'])
             //            .'<img width="73" height="61" alt="Preview" src="'.$CFG->wwwroot.'/blocks/exaport/pix/cv_info.png" />'
             . '<h4 class="blocktype-title js-hidden">' . block_exaport_get_string('cvinformation') . '</h4>
             <div class="blocktype-description js-hidden">' . block_exaport_get_string('cvinformation') . '</div>
@@ -967,7 +961,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         id="item_adder"
         data-help="' . block_exaport_get_string('items_help', $itemsurl->out()) . '" >
         <div class="blocktype" style="position: relative;"><a href="#">'
-            . block_exaport_fontawesome_icon('clone', 'regular', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-adder-icon'])
+            . block_exaport_fontawesome_icon('clone', 'regular', null, iconContainerClasses: ['exaport-view-block-adder-icon'])
             //            .'<img width="73" height="61" alt="Preview" src="'.$CFG->wwwroot.'/blocks/exaport/pix/lists.png" />'
             . '<h4 class="blocktype-title js-hidden">' . get_string('items', 'block_exaport') . '</h4>
             <div class="blocktype-description js-hidden">' . get_string('selectitems', 'block_exaport') . '</div>
@@ -977,7 +971,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         id="media_adder"
         data-help="' . block_exaport_get_string('media_help') . '" >
         <div class="blocktype" style="position: relative;"><a href="#">'
-            . block_exaport_fontawesome_icon('photo-film', 'solid', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-adder-icon'])
+            . block_exaport_fontawesome_icon('photo-film', 'solid', null, iconContainerClasses: ['exaport-view-block-adder-icon'])
             //            .'<img width="73" height="61" alt="Preview" src="'.$CFG->wwwroot.'/blocks/exaport/pix/media.png" />'
             . '<h4 class="blocktype-title js-hidden">' . block_exaport_get_string('media') . '</h4>
             <div class="blocktype-description js-hidden">' . block_exaport_get_string('selectitems') . '</div>
@@ -990,7 +984,7 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         id="badges_adder"
         data-help="' . block_exaport_get_string('badges_help', $badgesurl) . '" >
         <div class="blocktype" style="position: relative;"><a href="#">'
-                . block_exaport_fontawesome_icon('award', 'solid', 3, ['fa-border'], [], [], '', [], [], [], ['exaport-view-block-adder-icon'])
+                . block_exaport_fontawesome_icon('award', 'solid', null, iconContainerClasses: ['exaport-view-block-adder-icon'])
                 //            .'<img width="73" height="61" alt="Preview" src="'.$CFG->wwwroot.'/blocks/exaport/pix/badges.png" />'
                 . '<h4 class="blocktype-title js-hidden">' . get_string('badges', 'badges') . '</h4>
             <div class="blocktype-description js-hidden">' . get_string('selectitems', 'block_exaport') . '</div>
@@ -999,13 +993,26 @@ data-modal-content-str=\'["create_view_content_help_text", "block_exaport"]\' hr
         }
 
         echo '</ul>';
+
+        // Preview button.
+        echo '<a target="_blank"
+                title="' . block_exaport_get_string('view_preview_help_title') . '"
+                id="preview_link"
+                data-help="' . block_exaport_get_string('view_preview_help') . '"
+                href="' . s($CFG->wwwroot . '/blocks/exaport/shared_view.php?courseid=' . $courseid . '&access=id/' . $USER->id . '-' . $view->id) . '">'
+            . block_exaport_fontawesome_icon('eye', 'regular', null, iconContainerClasses: ['exaport-view-block-view-icon'])
+            . '</a>';
         echo '</div>';
 
         // Default layout.
         if (!isset($view->layout) || $view->layout == 0) {
             $view->layout = 2;
         }
-        echo $PAGE->get_renderer('block_exaport')->view_content_canvas((int)$view->layout);
+        echo $PAGE->get_renderer('block_exaport')->view_content_canvas(
+            (int)$view->layout,
+            title: format_string($view->name ?? '', true, ['context' => $context]),
+            description: format_text($view->description ?? '', FORMAT_HTML, ['context' => $context])
+        );
 
         break;
 

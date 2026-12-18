@@ -1782,10 +1782,9 @@ function block_exaport_get_view_blocks($view) {
                 );
                 // Keep structured content independent of the parent description, which the
                 // editor suppresses when competences are displayed. Reuse the read-only renderer.
-                $contentdata = $contentrenderable->export_for_template($OUTPUT);
                 $portfolioitems[$block->itemid]->contenthtml = $OUTPUT->render_from_template(
                     'block_exaport/item_content_blocks',
-                    $contentdata
+                    ['embedded' => true] + $contentrenderable->export_for_template($OUTPUT)
                 );
             }
             $block->item = $portfolioitems[$block->itemid];

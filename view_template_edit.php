@@ -104,11 +104,12 @@ if (data_submitted()) {
 if ($type === 'content') {
     block_exaport_add_iconpack(true);
     $PAGE->requires->css('/blocks/exaport/css/blocks.css');
+    $PAGE->requires->css('/blocks/exaport/css/shared_view.css');
     $PAGE->requires->css('/blocks/exaport/css/preloadinator.css');
     $strings = [];
     foreach (
         ['view_specialitem_headline', 'view_specialitem_headline_defaulttext', 'view_specialitem_text',
-            'view_specialitem_text_defaulttext', 'configureblock_headline', 'configureblock_text', 'delete'] as $key
+            'view_specialitem_text_defaulttext', 'configureblock_headline', 'configureblock_text', 'edit', 'delete'] as $key
     ) {
         $strings[$key] = get_string($key, 'block_exaport');
     }
@@ -155,7 +156,10 @@ if ($type === 'title') {
     echo html_writer::start_tag('ul');
     echo $PAGE->get_renderer('block_exaport')->view_content_text_adders();
     echo html_writer::end_tag('ul') . html_writer::end_div();
-    echo $PAGE->get_renderer('block_exaport')->view_content_canvas((int)($template->layout ?? 2));
+    echo $PAGE->get_renderer('block_exaport')->view_content_canvas(
+        (int)($template->layout ?? 2),
+        description: format_text($description, FORMAT_HTML)
+    );
 }
 echo html_writer::start_div('text-end pt-3');
 echo html_writer::tag(

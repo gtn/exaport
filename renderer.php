@@ -67,8 +67,7 @@ class block_exaport_renderer extends plugin_renderer_base {
             $icon = block_exaport_fontawesome_icon(
                 $options[1],
                 $options[2],
-                3,
-                ['fa-border'],
+                null,
                 action: $options[3],
                 iconContainerClasses: ['exaport-view-block-adder-icon']
             );
@@ -89,31 +88,52 @@ class block_exaport_renderer extends plugin_renderer_base {
     }
 
     /**
-     * Render the same block canvas for student views and course view templates.
+     * Render the same Collection grid for readers, student views and course view templates.
+     * Editors populate one sortable list per column in JavaScript.
      *
      * @param int $layout Layout ID
+     * @param array|null $columns Rendered blocks by column (starting at 1), or null for the editor
+     * @param string $title Formatted Collection title, when not already shown above the tabs
+     * @param string $description Formatted Collection description
+     * @param moodle_url|null $previewurl PDF preview link for the reader
      * @return string Content canvas HTML
      */
-    public function view_content_canvas(int $layout): string {
-        $html = html_writer::start_div('view-middle');
-        $html .= html_writer::start_div('', ['id' => 'view-preview']);
-        $html .= html_writer::div(html_writer::div(block_exaport_fontawesome_icon('briefcase', 'solid', 1) .
-            get_string('viewdesign', 'block_exaport')), 'view-group-header');
-        $html .= html_writer::start_div();
-        $html .= html_writer::start_tag('table', ['class' => 'table_layout layout' . $layout]);
-        $html .= html_writer::start_tag('tr');
-        for ($column = 1; $column <= \block_exaport\view_layout::columns($layout); $column++) {
-            $html .= html_writer::tag(
-                'td',
-                html_writer::tag('ul', '', ['class' => 'portfolioDesignBlocks']),
-                ['class' => 'td' . $column]
-            );
+    public function view_content_canvas(
+        int $layout,
+        ?array $columns = null,
+        string $title = '',
+        string $description = '',
+        ?moodle_url $previewurl = null
+    ): string {
+        $weights = \block_exaport\view_layout::column_weights($layout);
+        $editing = $columns === null;
+        $cells = '';
+        for ($column = 1; $column <= count($weights); $column++) {
+            $class = 'view-column td' . $column;
+            $cells .= $editing
+                ? html_writer::tag('ul', '', ['class' => 'portfolioDesignBlocks ' . $class])
+                : html_writer::div(implode('', $columns[$column]), $class);
         }
-        $html .= html_writer::end_tag('tr') . html_writer::end_tag('table');
-        $html .= html_writer::end_div();
-        $html .= html_writer::end_div();
-        $html .= html_writer::div('<span>&nbsp;</span>', 'clear');
-        return $html . html_writer::end_div();
+        // Share the print layout's column proportions, allowing narrow screens to stack the columns.
+        $grid = html_writer::div($cells, 'table_layout layout' . $layout, [
+            'style' => '--exaport-columns: ' . implode('fr ', $weights) . 'fr',
+        ]);
+
+        if ($editing && $title === '') {
+            $title = get_string('viewdesign', 'block_exaport');
+        }
+        $heading = html_writer::tag($editing ? 'h3' : 'h2', $title, ['class' => 'h5 mb-0 text-break']);
+        // An empty editor paragraph can contain a non-breaking space.
+        if (!html_is_blank(str_replace("\u{00a0}", ' ', $description))) {
+            $heading .= html_writer::div($description, 'exaport-collection-description text-break text-muted mt-1');
+        }
+        if ($previewurl) {
+            $heading = html_writer::div($heading, 'exaport-collection-intro') . html_writer::link($previewurl,
+                $this->pix_icon('t/preview', '') . get_string('collection_pdf_preview', 'block_exaport'),
+                ['class' => 'btn btn-secondary']);
+        }
+        $header = html_writer::div($heading, 'exaport-collection-heading');
+        return html_writer::div($header . $grid, 'exaport-collection', ['id' => $editing ? 'view-preview' : 'view']);
     }
 
     /**

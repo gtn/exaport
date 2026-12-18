@@ -46,8 +46,11 @@ final class collection_pdf {
     /** Leave room for the reflection or caption near a photo. */
     private const MAX_IMAGE_HEIGHT_FRACTION = 0.42;
 
-    /** Space between adjacent columns in the PDF, in millimetres. */
-    private const COLUMN_GAP = 4;
+    /** Room for the card border and the outer frame at an automatic page break, in millimetres. */
+    private const FRAME_PADDING = 6;
+
+    /** Light borders shared by the frame, column dividers and cards. */
+    private const BORDER = ['width' => 0.2, 'color' => [203, 213, 225]];
 
     /** @var \pdf Moodle's PDF document. */
     private \pdf $pdf;
@@ -70,18 +73,18 @@ final class collection_pdf {
         $this->pdf = new \pdf($orientation, 'mm', strtoupper($settings['pagesize']));
         $this->pdf->setPrintHeader(false);
         $this->pdf->setPrintFooter(true);
-        $this->pdf->SetMargins(14, 15, 14);
+        $this->pdf->SetMargins(6, 10 + self::FRAME_PADDING, 6);
         $this->pdf->SetFooterMargin(8);
-        $this->pdf->SetAutoPageBreak(true, 16);
+        $this->pdf->SetAutoPageBreak(true, 16 + self::FRAME_PADDING);
         $this->pdf->SetFont($settings['fontfamily'], '', $settings['fontsize']);
         $this->pdf->setFooterFont([$settings['fontfamily'], '', 8]);
         $this->pdf->setFooterData([71, 85, 105], [203, 213, 225]);
         // TCPDF expresses space before and after each tag in multiples of the line height.
         $this->pdf->setHtmlVSpace([
             'h1' => [['n' => 0], ['n' => 0.2]],
-            'h2' => [['n' => 0.8], ['n' => 0.5]],
-            'h3' => [['n' => 0.6], ['n' => 0.25]],
-            'h4' => [['n' => 0.5], ['n' => 0.2]],
+            'h2' => [['n' => 0], ['n' => 0]],
+            'h3' => [['n' => 0], ['n' => 0.5]],
+            'h4' => [['n' => 0.65], ['n' => 0.4]],
             'p' => [['n' => 0], ['n' => 0.5]],
         ]);
     }
@@ -125,50 +128,38 @@ final class collection_pdf {
      *
      * @param string $title Formatted Collection title.
      * @param string $description Formatted Collection description.
-     * @param array $columns Lists of block HTML from the authorised Collection reader.
+     * @param array $columns Blocks grouped by column, with their HTML and headline flag.
      * @param int[] $weights Relative column widths from the Collection layout.
      * @param \stdClass $owner Collection owner.
-     * @return string[] Document fragments in print order.
+     * @return array Cleaned blocks and shared layout measurements in millimetres.
      */
     public function prepare(string $title, string $description, array $columns, array $weights, \stdClass $owner): array {
         $margins = $this->pdf->getMargins();
-        $pagewidth = $this->pdf->getPageWidth() - $margins['left'] - $margins['right'];
+        $width = $this->pdf->getPageWidth() - $margins['left'] - $margins['right'];
+        $inset = min(4, $width * 0.02);
         $cover = html_writer::tag('h1', $title) . $this->metadata($owner) . $description;
+        $document = [
+            'headerhtml' => $this->prepare_html($cover, $width - 4 * $inset),
+            'width' => $width,
+            'inset' => $inset,
+            'columns' => [],
+        ];
 
-        $document = [$this->prepare_html($cover, $pagewidth) . html_writer::empty_tag('hr', ['style' => 'color: #cbd5e1'])];
-
-        // Keep individual blocks for single-column page breaks. Multiple columns flow in parallel in one table.
-        $contentwidth = $pagewidth - (count($columns) - 1) * self::COLUMN_GAP;
-        $totalweight = array_sum($weights);
-        $cells = [];
+        // Allow for padding on both the grid and the column before fitting the images inside each card.
+        $unit = ($width - 2 * $inset) / array_sum($weights);
         foreach ($columns as $index => $blocks) {
-            $width = $contentwidth * $weights[$index] / $totalweight;
+            $columnwidth = $unit * $weights[$index];
+            $blockwidth = $columnwidth - 2 * $inset;
+            $padding = min($inset, $blockwidth * 0.05, 0.8 * $this->pdf->getFontSize());
             $sections = [];
             foreach ($blocks as $block) {
-                $html = $this->prepare_html($block, $width);
+                $html = $this->prepare_html($block['html'], $blockwidth - 2 * $padding);
                 if ($html !== '') {
-                    $sections[] = $html;
+                    $sections[] = ['html' => $html, 'headline' => !empty($block['headline'])];
                 }
             }
-            if (count($columns) === 1) {
-                return array_merge($document, $sections);
-            }
-            $cells[] = html_writer::tag('td', implode('', $sections), [
-                'style' => 'width: ' . self::mm($width),
-                'valign' => 'top',
-            ]);
+            $document['columns'][] = ['width' => $columnwidth, 'padding' => $padding, 'blocks' => $sections];
         }
-
-        // TCPDF can continue each cell on later pages, keeping content in its authored column.
-        $gap = html_writer::tag('td', '', ['style' => 'width: ' . self::mm(self::COLUMN_GAP)]);
-        $row = html_writer::tag('tr', implode($gap, $cells));
-        $document[] = html_writer::tag('table', $row, [
-            'class' => 'exaport-collection-pdf-table table-reboot',
-            'style' => 'width: ' . self::mm($pagewidth),
-            'cellpadding' => 0,
-            'cellspacing' => 0,
-            'role' => 'presentation',
-        ]);
         return $document;
     }
 
@@ -178,7 +169,6 @@ final class collection_pdf {
      * @return array Preview paper width and its inline styles.
      */
     public function preview_paper(): array {
-        $margins = $this->pdf->getMargins();
         $font = match ($this->settings['fontfamily']) {
             'freeserif' => 'FreeSerif, "Times New Roman", serif',
             'freemono' => 'FreeMono, "Courier New", monospace',
@@ -188,10 +178,9 @@ final class collection_pdf {
             default => 'FreeSans, Arial, sans-serif',
         };
         $width = self::mm($this->pdf->getPageWidth());
-        $padding = array_map(self::mm(...), [$margins['top'], $margins['right'], $margins['bottom'], $margins['left']]);
         return [
             'width' => $width,
-            'style' => '--exaport-pdf-paper-width: ' . $width . '; padding: ' . implode(' ', $padding)
+            'style' => '--exaport-pdf-paper-width: ' . $width
                 . '; font-size: ' . $this->settings['fontsize'] . 'pt; font-family: ' . $font,
         ];
     }
@@ -207,24 +196,110 @@ final class collection_pdf {
     }
 
     /**
+     * Draw the same prepared cards as the HTML preview. TCPDF cannot draw CSS grid or block borders.
+     *
+     * @param array $document Output of prepare().
+     */
+    private function render_document(array $document): void {
+        $pdf = $this->pdf;
+        $pdf->AddPage();
+        $margins = $pdf->getMargins();
+        $left = $margins['left'];
+        $bottom = $pdf->getPageHeight() - $margins['bottom'];
+        $inset = $document['inset'];
+        $frametop = $margins['top'] - self::FRAME_PADDING;
+        $framebottom = $bottom + self::FRAME_PADDING;
+        $lineheight = $pdf->getCellHeight($pdf->getFontSize(), false);
+        $pdf->setLineStyle(self::BORDER);
+        $pdf->SetFillColor(247, 249, 251);
+        $pdf->SetTextColor(71, 85, 105);
+        $pdf->setCellPaddings(2 * $inset, $inset, 2 * $inset, $inset);
+        $pdf->writeHTMLCell($document['width'], 0, $left, $frametop, $document['headerhtml'], 'B', 1, true);
+        $pdf->SetTextColor(17, 17, 17);
+
+        // Each column flows from the same point. TCPDF reuses continuation pages created by earlier columns.
+        $firstpage = $pdf->getPage();
+        $top = $pdf->GetY();
+        $end = [$firstpage, $top];
+        $x = $left + $inset;
+        $dividers = [];
+        foreach ($document['columns'] as $index => $column) {
+            if ($index > 0) {
+                $dividers[] = $x;
+            }
+            $pdf->setPage($firstpage);
+            $pdf->SetY($top + $inset);
+            $width = $column['width'] - 2 * $inset;
+            foreach ($column['blocks'] as $block) {
+                // Leave room under a heading so it does not sit alone above the footer.
+                $lines = $block['headline'] ? 3 : 1;
+                if ($pdf->GetY() + $lines * $lineheight + 2 * $column['padding'] > $bottom) {
+                    $pdf->AddPage();
+                    $pdf->SetY($margins['top']);
+                }
+                $this->render_block($block, $x + $inset, $width, $column['padding']);
+                $pdf->Ln($inset);
+            }
+            $end = max($end, [$pdf->getPage(), $pdf->GetY()]);
+            $x += $column['width'];
+        }
+
+        // Draw the frame only once we know where the longest column ends.
+        [$lastpage, $lasty] = $end;
+        for ($page = 1; $page <= $lastpage; $page++) {
+            $pdf->setPage($page);
+            $y = $page === $lastpage ? min($framebottom, $lasty) : $framebottom;
+            $pdf->setLineStyle(self::BORDER);
+            $pdf->RoundedRect($left, $frametop, $document['width'], $y - $frametop, 2);
+            if ($page >= $firstpage) {
+                foreach ($dividers as $divider) {
+                    $pdf->Line($divider, $page === $firstpage ? $top : $frametop, $divider, $y);
+                }
+            }
+        }
+    }
+
+    /**
+     * Draw a block in its own column. Long cards can continue over several sheets.
+     */
+    private function render_block(array $block, float $x, float $width, float $padding): void {
+        $pdf = $this->pdf;
+        $start = $pdf->getPage();
+        $y = $pdf->GetY();
+        // Headings need only a left indent for the blue line. Cards have padding on every side.
+        $paddingall = $block['headline'] ? 0 : $padding;
+        $pdf->setCellPaddings($padding, $paddingall, $paddingall, $paddingall);
+        $pdf->writeHTMLCell($width, 0, $x, $y, $block['html'], 0, 1);
+
+        $last = $pdf->getPage();
+        $end = $pdf->GetY();
+        $margins = $pdf->getMargins();
+        $bottom = $pdf->getPageHeight() - $margins['bottom'];
+        for ($page = $start; $page <= $last; $page++) {
+            $pdf->setPage($page);
+            $top = $page === $start ? $y : $margins['top'] - $paddingall;
+            $base = $page === $last ? min($end, $bottom + $paddingall) : $bottom + $paddingall;
+            if ($block['headline']) {
+                $pdf->Line($x, $top, $x, $base, ['width' => 0.8, 'color' => [15, 108, 191]]);
+            } else {
+                $pdf->setLineStyle(self::BORDER);
+                $pdf->RoundedRect($x, $top, $width, $base - $top, 1.5);
+            }
+        }
+        $pdf->SetY($end);
+    }
+
+    /**
      * Render and serve the authorised document without placing it in a shared file area.
      *
      * @param string $title Formatted Collection title.
-     * @param string[] $document The same HTML fragments used by the preview.
+     * @param array $document The same prepared content used by the preview.
      */
     public function download(string $title, array $document): never {
         $title = html_to_text($title, 0, false);
         $this->pdf->SetTitle($title);
         \core\session\manager::write_close();
-        $this->pdf->AddPage();
-        foreach ($document as $html) {
-            // Leave room under a heading when the content runs down the full page width.
-            if (preg_match('/^\s*(?:<div>\s*)*<h[1-6]\b/', $html) && $this->pdf->getY() > $this->pdf->getPageHeight() - 34) {
-                $this->pdf->AddPage();
-            }
-            $this->pdf->writeHTML($html, true, false, true);
-            $this->pdf->Ln(2);
-        }
+        $this->render_document($document);
         $bytes = $this->pdf->Output('', 'S');
         $filename = (clean_filename($title) ?: 'portfolio') . '.pdf';
         // Do not cache documents served through a revocable share, even over HTTPS.

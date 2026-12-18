@@ -29,21 +29,6 @@ define(['jquery',
     return blockType ? $E.translate('configureblock_' + blockType) : '';
   }
 
-  // Server-side sanitization (PARAM_TEXT) already strips markup from plain-text item fields
-  // such as name/category/comments, but this HTML-escapes them again here as defense-in-depth
-  // before they are concatenated into an HTML string and inserted via $item.html().
-  function escapeHtml(text) {
-    if (text === undefined || text === null) {
-      return text;
-    }
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-  }
-
   var exaportViewEditCreate = function () {
 
     var viewEdit = {
@@ -457,58 +442,21 @@ define(['jquery',
     var $E = window.block_exaport;
     if (data.type == 'item' && data.itemid && data.item) {
       var item_data = data.item;
-      var ilink = item_data.link;
-      if (ilink != "") {
-        ilink = $E.translate('link') + ': ' + ilink + '<br />';
+      var $info = $('<div class="item_info"></div>').appendTo($item.empty());
+      // Keep plain-text metadata separate from the server-rendered, sanitized Page content.
+      $('<div class="header"></div>').text(item_data.name || $E.translate('viewitem')).appendTo($info);
+      if (item_data.category) {
+        $('<div class="small text-muted"></div>').text($E.translate('category') + ': ' +
+          strip_tags(item_data.category)).appendTo($info);
       }
-
-      var itemPictures = '';
-      if (item_data.filescount > 1) {
-        var imgWidth = 40;
-        if (item_data.filescount > 3) {
-          imgWidth = 35;
-        }
-        if (item_data.filescount > 5) {
-          imgWidth = 30;
-        }
-        itemPictures += '<div class="pictureset" style="float:right; position: relative; text-align: right; max-width: 150px;">';
-        for (var imi = 0; imi < item_data.filescount; imi++) {
-          if (imi && imi % 5 === 0) {
-            itemPictures += '<br />';
-          }
-          // itemPictures += '<div class="picture" style="float:right; position: relative; height: '+imgWidth+'px; width: '+imgWidth+'px;">';
-          itemPictures += '<div class="picture" style="float:right; height: ' + imgWidth + 'px; width: ' + imgWidth + 'px;">';
-          itemPictures += '<img style="max-width: 100%; max-height: 100%;" src="' + M.cfg['wwwroot'] + '/blocks/exaport/item_thumb.php?item_id=' + item_data.id + '&imindex=' + imi + '">';
-          itemPictures += '</div>';
-        }
-        itemPictures += '</div>';
-      } else {
-        itemPictures += '<div class="picture" style="float:right; position: relative; height: 100px; width: 100px;">';
-        itemPictures += '<img style="max-width: 100%; max-height: 100%;" src="' + M.cfg['wwwroot'] + '/blocks/exaport/item_thumb.php?item_id=' + item_data.id + '">';
-        itemPictures += '</div>';
+      if (item_data.link) {
+        $('<div></div>').text($E.translate('link') + ': ' + item_data.link).appendTo($info);
       }
-
-      var tempString = '';
-      tempString += '<div id="id_holder" style="display:none;"></div> ';
-      tempString += '<div class="item_info" style="overflow: hidden;">';
-      tempString += '<div class="header">' + $E.translate('viewitem') + ': ' + escapeHtml(item_data.name) + '</div>';
-      tempString += itemPictures;
-      tempString += '<div class="body">' + $E.translate('type') + ': ' + $E.translate(item_data.type) + '<br />';
-      tempString += $E.translate('category') + ': ' + escapeHtml(item_data.category) + '<br />' + ilink;
-      tempString += $E.translate('comments') + ': ' + escapeHtml(item_data.comments) + '<div class="exaport-item-intro"></div>';
-      tempString += '<span class="exaport-item-compbadge"></span>';
-      tempString += '<div class="exaport-item-content"></div>';
-      tempString += '</div></div>';
-      $item.html(tempString);
-      if (!item_data.competences) {
-        // Insert the already-sanitized rich HTML separately from the generated wrapper.
-        $item.find('.exaport-item-intro').html(item_data.intro || '');
-      }
-      $item.find('.exaport-item-compbadge').html(item_data.compbadge || '');
-      $item.find('.exaport-item-content').html(item_data.contenthtml || '');
+      $('<div class="exaport-item-intro"></div>').html(item_data.competences ? '' : item_data.intro || '').appendTo($info);
+      $('<span class="exaport-item-compbadge"></span>').html(item_data.compbadge || '').appendTo($info);
+      $('<div class="exaport-item-content"></div>').html(item_data.contenthtml || '').appendTo($info);
     } else if (data.type == 'personal_information') {
-      var tempString = '<div id="id_holder" style="display:none;"></div>';
-      tempString += '<div class="personal_info" style="overflow: hidden;">';
+      var tempString = '<div class="personal_info" style="overflow: hidden;">';
       tempString += '<div class="header">' + $E.translate('personalinformation') + ': </div>';
       tempString += '<div class="picture" style="float:right; position: relative;"></div>';
       tempString += '<div class="name"></div>';
@@ -526,13 +474,10 @@ define(['jquery',
       $item.find('div.email').append(data.email);
       $item.find('div.body').append(data.print_text);
     } else if (data.type == 'headline') {
-      var tempString = '<div id="id_holder" style="display:none;"></div>';
-      tempString += '<div class="header">' + $E.translate('view_specialitem_headline') + '<div class="body"></div></div>';
-      $item.html(tempString);
-      $item.find('div.body').append(data.print_text);
+      $item.html('<div class="header view-header"></div>');
+      $item.find('.header').html(data.print_text || $E.translate('view_specialitem_headline'));
     } else if (data.type == 'media') {
-      var tempString = '<div id="id_holder" style="display:none;"></div>';
-      tempString += '<div class="header"></div><div class="body"></div>';
+      var tempString = '<div class="header"></div><div class="body"></div>';
       $item.html(tempString);
       $item.find('div.header').append($E.translate('view_specialitem_media') + ($.trim(data.block_title).length ? ': ' + data.block_title : ''));
       $item.find('div.body').append(data.contentmedia);
@@ -541,20 +486,13 @@ define(['jquery',
         $item.html('loading');
       } else {
         var badge = data.badge;
-        var tempString = '<div id="id_holder" style="display:none;"></div>';
-        tempString += '<div class="item_info" style="overflow: hidden;">';
+        var tempString = '<div class="item_info" style="overflow: hidden;">';
         tempString += '<div class="header">' + $E.translate('view_specialitem_badge') + ': ' + badge.name + '</div>';
         tempString += '<div class="picture" style="float:right; position: relative; height: 100px; width: 100px;">';
         tempString += '<img style="max-width: 100%; max-height: 100%;" src="' + badge.imageUrl + '">';
         tempString += '</div>';
         tempString += '<div class="body">' + badge.description + '</div>';
-        /* +
-        '</div>' +
-        '<div class="body">'+$E.translate('type')+': '+$E.translate(item_data.type)+'<br />' +
-        $E.translate('category')+': '+item_data.category+'<br />' + ilink +
-        $E.translate('comments')+': '+item_data.comments+'<br />' + item_data.intro +
-        '</div>
-        */
+        tempString += '</div>';
         $item.html(tempString);
       }
     } else if (data.type == 'cv_group') {
@@ -810,8 +748,7 @@ define(['jquery',
 
       // only grup content is not empty:
       if (body_content != '') {
-        var tempString = '<div id="id_holder" style="display:none;"></div>';
-        tempString += '<div class="cv_group" style="overflow: hidden;">';
+        var tempString = '<div class="cv_group" style="overflow: hidden;">';
         tempString += '<div class="header">' + $E.translate('cvgroup') + ': ' + addToHeader + '</div>';
         tempString += '<div class="body">' + body_content + '</div>';
         tempString += '</div>';
@@ -981,21 +918,18 @@ define(['jquery',
         body_content += '</ul>';
       }
 
-      var tempString = '<div id="id_holder" style="display:none;"></div>';
-      tempString += '<div class="cv_info" style="overflow: hidden;">';
+      var tempString = '<div class="cv_info" style="overflow: hidden;">';
       tempString += '<div class="header">' + $E.translate('cvinformation') + ': ' + addToHeader + '</div>';
       tempString += '<div class="body">' + body_content + '</div>';
       tempString += '</div>';
       $item.html(tempString);
     } else {
       data.type = 'text';
-      var tempString = '<div id="id_holder" style="display:none;"></div>';
-      tempString += '<div class="header"></div>';
-      tempString += '<div class="body"><p class="text" ' + $E.translate('view_specialitem_text_defaulttext') + '"></p></div>';
-      $item.html(tempString);
-      $item.find('div.header').append($E.translate('view_specialitem_text') + ($.trim(data.block_title).length ? ': ' +
-        (templateContext ? escapeHtml(data.block_title) : data.block_title) : ''));
-      $item.find('div.body').append(data.print_text);
+      $item.html('<div class="header"></div><div class="body"></div>');
+      // Collection titles are stored escaped, template titles are plain text.
+      var title = templateContext ? data.block_title : strip_tags(data.block_title || '');
+      $item.find('.header').text($.trim(title) || $E.translate('view_specialitem_text'));
+      $item.find('.body').append(data.print_text);
     }
 
     // Insert default texts.
@@ -1010,21 +944,23 @@ define(['jquery',
         $(this).val($(this).attr('default-text'));
       }
     }).blur();
-    $item.find('div#id_holder').append(data.id);
+
+    $item.toggleClass('view-item', data.type !== 'headline');
+    var $header = $item.find('div.header').first();
+    $header.append('<i class="fa-solid fa-grip-vertical text-muted" aria-hidden="true"></i>');
 
     if (type == 'new') {
       // No edit button for items, badges and resume items.
       var typesWithoutEditButton = ['item', 'badge', 'cv_information', 'cv_group'];
-      // if ((data.type != 'item') && (data.type != 'badge')) {
-      if (!(typesWithoutEditButton.indexOf(data.type) > -1)) {
-        $('<a class="edit" title="Edit"><i class="fa-solid fa-pen-to-square" /><span>Edit</span></a>').prependTo($item).click(editItemClick); // for fontawesome icons
-        // $('<a class="edit" title="Edit"><span>Edit</span></a>').prependTo($item).click(editItemClick);
+      if (typesWithoutEditButton.indexOf(data.type) === -1) {
+        $('<button type="button" class="btn btn-link edit"><i class="fa-solid fa-pen-to-square"></i></button>')
+          .attr('title', $E.translate('edit')).appendTo($item).click(editItemClick);
       }
     } else {
       $item.append('<a class="unsaved" title="This block was not saved"><span>Unsaved</span></a>');
     }
-    $('<a class="delete" title="' + $E.translate('delete') + '"><i class="fa-regular fa-trash-can" /><span>' + $E.translate('delete') + '</span></a>').prependTo($item).click(deleteItemClick); // for fontawesome icons
-    // $('<a class="delete" title="' + $E.translate('delete') + '"><span>' + $E.translate('delete') + '</span></a>').prependTo($item).click(deleteItemClick);
+    $('<button type="button" class="btn btn-link delete text-danger"><i class="fa-regular fa-trash-can"></i></button>')
+      .attr('title', $E.translate('delete')).appendTo($item).click(deleteItemClick);
     $item.find(':input').change(function () {
       $item.data('portfolio').text = $(this).val();
     });
@@ -1032,8 +968,7 @@ define(['jquery',
     // Unshared blocks.
     if (data.unshared == 1) {
       $item.find('div.item_info').addClass('unshared_block');
-      $item_header = $item.find('div.header').html();
-      $item.find('div.header').html($item_header + '<span class="unshared_message">Unshared</span>');
+      $header.append('<span class="unshared_message">Unshared</span>');
     }
 
     // update fontawesome icons
@@ -1155,11 +1090,9 @@ define(['jquery',
 
   function editItemClick() {
     var item = $(this).parent();
-    var item_id = item.find("#id_holder").html();
-    var blockType = item.data('portfolio').type;
+    var block = item.data('portfolio');
     showPreloadinator(item, '', false);
-
-    loadBlockEditFragment(blockType, item_id, item);
+    loadBlockEditFragment(block.type, block.id || 0, item);
   }
 
   // Main function -> will be started on page load.

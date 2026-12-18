@@ -168,10 +168,10 @@ final class pdf_file_access_test extends \advanced_testcase {
 
         $this->setUser($owner);
         $document = $pdf->prepare('Cover', '', [[]], [100], $owner);
-        $this->assertStringContainsString($owner->email, $document[0]);
+        $this->assertStringContainsString($owner->email, $document['headerhtml']);
         $this->setGuestUser();
         $document = $pdf->prepare('Cover', '', [[]], [100], $owner);
-        $this->assertStringNotContainsString($owner->email, $document[0]);
+        $this->assertStringNotContainsString($owner->email, $document['headerhtml']);
     }
 
     public function test_repository_references_are_not_embedded_in_print_html(): void {
@@ -200,7 +200,7 @@ final class pdf_file_access_test extends \advanced_testcase {
         $settings = collection_pdf_settings::normalise([]);
         $export = new collection_pdf($settings, $fixture->access);
         $photo = \html_writer::empty_tag('img', ['src' => $fixture->url, 'alt' => 'Portfolio photo']);
-        $block = \html_writer::tag('figure', 'Photo label' . $photo, ['class' => 'exaport-item-content-pdf']);
+        $block = \html_writer::tag('figure', '<h4>Photo label</h4>' . $photo, ['class' => 'exaport-item-content-pdf']);
         $block .= \html_writer::link($fixture->url, 'Attachment label');
         $block .= \html_writer::link($fixture->url, s($fixture->url));
         $block .= '<a href="https://example.org/?%61ccess=hidden">Link label</a>';
@@ -209,10 +209,11 @@ final class pdf_file_access_test extends \advanced_testcase {
         $block .= '<a href="https://example.org/reflection">Reading reference</a>';
         $block .= '<tcpdf method="AddPage"></tcpdf><style>body { color: red; }</style>';
 
-        $document = $export->prepare('Cover', '<p>Description</p>', [[$block]], [100], $fixture->owner);
-        $content = implode('', $document);
+        $document = $export->prepare('Cover', '<p>Description</p>', [[['html' => $block]]], [100], $fixture->owner);
+        $content = $document['headerhtml'] . $document['columns'][0]['blocks'][0]['html'];
         $this->assertStringContainsString('data:image/png;base64,', $content);
-        $this->assertStringContainsString('nobr="true">Photo label', $content);
+        $this->assertStringContainsString('nobr="true"', $content);
+        $this->assertStringContainsString('Photo label', $content);
         $this->assertStringContainsString('Attachment label', $content);
         $this->assertStringContainsString('href="https://example.org/reflection"', $content);
         $this->assertStringContainsString('Link label', $content);
@@ -224,8 +225,8 @@ final class pdf_file_access_test extends \advanced_testcase {
         $this->assertStringNotContainsString('<style', $content);
 
         set_config('block_exaport_disable_externaccess', 1);
-        $document = $export->prepare('Cover', '', [[$block]], [100], $fixture->owner);
-        $content = implode('', $document);
+        $document = $export->prepare('Cover', '', [[['html' => $block]]], [100], $fixture->owner);
+        $content = $document['headerhtml'] . $document['columns'][0]['blocks'][0]['html'];
         $this->assertStringNotContainsString('data:image/', $content);
         $this->assertStringContainsString('Portfolio photo', $content);
     }
@@ -259,7 +260,8 @@ final class pdf_file_access_test extends \advanced_testcase {
         $block = $content->render_for_pdf($OUTPUT, attachmentlink: $pdf->attachment_link(...));
         // A pasted URL to a different file in the same Collection must stay unlinked.
         $block .= \html_writer::link($f->url, 'Pasted file');
-        $html = implode('', $pdf->prepare('Cover', '', [[$block]], [100], $f->owner));
+        $document = $pdf->prepare('Cover', '', [[['html' => $block]]], [100], $f->owner);
+        $html = $document['columns'][0]['blocks'][0]['html'];
         $this->assertStringContainsString(s($name), $html);
         $this->assertStringNotContainsString('contenthash', $html);
         if (!$clickable) {
@@ -295,23 +297,39 @@ final class pdf_file_access_test extends \advanced_testcase {
         $block = \html_writer::empty_tag('img', ['src' => $url, 'alt' => 'Divider']) . '<p>Reflection</p>';
         $settings = collection_pdf_settings::normalise([]);
         $export = new collection_pdf($settings, $fixture->access);
-        $document = $export->prepare('Cover', '', [[$block]], [100], $fixture->owner);
-        $this->assertStringContainsString('>Cover</h1>', $document[0]);
-        $this->assertSame('Divider<p>Reflection</p>', $document[1]);
+        $document = $export->prepare('Cover', '', [[['html' => $block]]], [100], $fixture->owner);
+        $this->assertStringContainsString('>Cover</h1>', $document['headerhtml']);
+        $this->assertSame('Divider<p>Reflection</p>', $document['columns'][0]['blocks'][0]['html']);
     }
 
     public function test_collection_document_preserves_columns_and_relative_widths(): void {
+        global $OUTPUT;
         $fixture = $this->fixture('public');
         $settings = collection_pdf_settings::normalise([]);
         $export = new collection_pdf($settings, $fixture->access);
-        $columns = [['<h2>Left</h2>'], ['<h2>Middle</h2>'], ['<h2>Right</h2>']];
+        $columns = [
+            [['html' => '<h2>Left</h2>', 'headline' => true], ['html' => '<h3>First card</h3>']],
+            [],
+            [['html' => '<h3>Right</h3>']],
+        ];
         $document = $export->prepare('Cover', '', $columns, view_layout::column_weights(6), $fixture->owner);
 
-        $table = $document[1];
-        $this->assertSame(2, substr_count($table, 'style="width: 43.500mm"'));
-        $this->assertSame(1, substr_count($table, 'style="width: 87.000mm"'));
-        $this->assertSame(2, substr_count($table, 'style="width: 4.000mm"'));
-        $this->assertMatchesRegularExpression('/>Left<.*>Middle<.*>Right</', $table);
+        $widths = array_column($document['columns'], 'width');
+        $this->assertEquals($widths[0] * 2, $widths[1]);
+        $this->assertEquals($widths[0], $widths[2]);
+        $this->assertEqualsWithDelta($document['width'], array_sum($widths) + 2 * $document['inset'], 0.001);
+        $this->assertSame([], $document['columns'][1]['blocks']);
+
+        $preview = $OUTPUT->render_from_template('block_exaport/collection_pdf_preview', [
+            'document' => $document,
+            'paper' => $export->preview_paper(),
+            'collectionurl' => '#collection',
+            'downloadurl' => '#download',
+            'settingsform' => '',
+        ]);
+        $this->assertSame(3, substr_count($preview, 'class="exaport-collection-pdf-column"'));
+        $this->assertSame(2, substr_count($preview, 'class="exaport-collection-pdf-card"'));
+        $this->assertMatchesRegularExpression('/>Cover<.*>Left<.*>First card<.*>Right</s', $preview);
         $this->assertSame('210.000mm', $export->preview_paper()['width']);
     }
 
